@@ -1,0 +1,35 @@
+/* ============================================================================
+ * MS/MS 工作台视觉主题配置 (可直接修改此处变量来自定义整体配色与字体)
+ * ============================================================================ */
+:root {
+  /* 画布与面板基础色 */
+  --bg: #ebeff5;
+  --bg-grid-dot: #d6dde8;
+  --card: #ffffff;
+  --card-alt: #f8fafc;
+
+  /* 边框与硬朗线条层级 */
+  --border: #cbd5e1;
+  --border-strong: #0f172a;
+  --shadow-hard: 3px 3px 0px #d5dde9;
+
+  /* 字体与文本 */
+  --text: #0f172a;
+  --text-secondary: #334155;
+  --muted: #64748b;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-formula: "Times New Roman", Times, serif;
+
+  /* 顶栏与功能主色 */
+  --header-bg: #0f172a;
+  --header-text: #f8fafc;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --accent-red: #dc2626;
+  --accent-green: #047857;
+  --accent-amber: #d97706;
+
+  /* 硬朗极微倒角（0px = 纯直角，2px = 精密仪器微倒角） */
+  --radius: 2px;
+}

@@ -1,0 +1,169 @@
+/* ============================================================================
+ * 用户可自由修改的默认配置与示例质谱库 (js/config.js)
+ * ============================================================================ */
+window.MSSpec = window.MSSpec || {};
+
+window.MSSpec.DEFAULT_SETTINGS = {
+  toleranceDa: 0.02,
+  topNLabels: 8,
+  defaultTheme: "classic",
+  autoScaleY: true,
+  showPrecursorMarker: true,
+  customColors: {
+    a: "#2563eb",
+    b: "#dc2626",
+    mod: "#d97706"
+  },
+  pngExportScale: 3, // 下载/复制 PNG 的清晰度倍率 (3x)
+  svgWidth: 980,
+  svgHeightSingle: 395,
+  svgHeightMirror: 565
+};
+
+window.MSSpec.PRESET_THEMES = {
+  classic: {
+    a: "#2563eb", aMatch: "#2563eb", aMod: "#2563eb",
+    b: "#dc2626", bMatch: "#dc2626", bMod: "#dc2626",
+    axis: "#0f172a"
+  },
+  match: {
+    a: "#94a3b8", aMatch: "#047857", aMod: "#d97706",
+    b: "#94a3b8", bMatch: "#047857", bMod: "#d97706",
+    axis: "#0f172a"
+  },
+  mono: {
+    a: "#0f172a", aMatch: "#0f172a", aMod: "#0f172a",
+    b: "#475569", bMatch: "#475569", bMod: "#475569",
+    axis: "#0f172a"
+  }
+};
+
+window.MSSpec.DEMO_SINGLE_MGF = `BEGIN IONS
+TITLE=CHIMERA_01 | kaggle_casmi2026/gnps | CASMI26_GNPS_RG10_ROW37120
+SPECTRUMID=CASMI26_GNPS_RG10_ROW37120
+PEPMASS=447.1380
+CHARGE=1+
+ADDUCT=[M+H]+
+NAME=Nesbuvir [Chimeric]
+FORMULA=C22H23FN2O5S
+44.0494 0.05427
+58.0285 0.08887
+70.0648 0.1654
+106.0648 0.04351
+123.0236 0.20007
+173.5216 0.0583
+186.0119 0.07997
+223.0797 0.0575
+224.0866 0.04489
+227.0383 0.06517
+228.0341 0.14104
+229.0537 0.10001
+235.0793 0.07204
+236.0872 0.06988
+237.0955 0.06093
+238.1032 0.06645
+244.0650 0.28443
+245.0606 0.08088
+250.1028 0.31367
+252.1183 0.40568
+254.0497 0.06471
+264.0817 0.09152
+265.0863 0.04198
+268.1135 0.08469
+280.1304 0.13557
+285.1391 0.05868
+295.0906 0.04877
+300.1235 0.08505
+308.1319 0.07142
+318.1450 0.06057
+321.1243 0.05104
+331.1066 0.05044
+333.1245 0.08244
+340.1558 0.14764
+348.0972 0.06725
+356.1100 0.13224
+359.1404 0.15609
+368.1064 0.0928
+369.1157 0.11605
+377.1520 0.29524
+386.1168 0.05586
+404.1292 0.56213
+422.1389 0.06316
+447.1370 1.0
+447.1704 0.57613
+END IONS`;
+
+window.MSSpec.DEMO_BATCH_TEXT = `${window.MSSpec.DEMO_SINGLE_MGF}
+
+Name: PI4KIII beta inhibitor 3 (Pure NIST26 Ref B)
+NIST#: 4728133
+Formula: C22H22N8OS
+InChIKey: UWTRKIJAGTTXNM-UHFFFAOYSA-N
+Precursor_type: [M+H]+
+PrecursorMZ: 447.1710
+Instrument_type: HCD
+Collision_energy: NCE=40%
+Num Peaks: 19
+223.0793 47.0
+224.0870 13.0
+235.0795 16.0
+236.0873 79.0
+237.0950 28.0
+238.1028 24.0
+244.0649 17.0
+250.1027 298.0
+252.1184 261.0
+264.0819 36.0
+268.1133 49.0
+280.1333 11.0
+308.1330 22.0
+340.1544 103.0
+356.1072 15.0
+359.1394 128.0
+377.1499 126.0
+404.1286 588.0
+447.1710 999.0
+
+Name: Nesbuvir (Pure NIST26 Ref A)
+NIST#: 4353257
+Formula: C22H23FN2O5S
+InChIKey: WTDWVLJJJOTABN-UHFFFAOYSA-N
+Precursor_type: [M+H]+
+PrecursorMZ: 447.1384
+Instrument_type: HCD
+Collision_energy: NCE=54% 50eV
+Num Peaks: 17
+58.0288 235.4
+123.0242 999.0
+186.0121 71.0
+227.0385 65.0
+228.0344 148.0
+229.0540 105.0
+244.0652 240.0
+245.0609 78.0
+265.0866 44.0
+285.1395 62.0
+295.0910 51.0
+300.1238 88.0
+333.1249 85.0
+368.1068 96.0
+369.1160 120.0
+422.1392 67.0
+447.1384 820.0
+
+BEGIN IONS
+TITLE=CHIMERA_02 | Acetaminophen + (R)-2-(Methylamino)-1-phenylethanol
+SPECTRUMID=CASMI26_GNPS_RG10_ROW58653
+PEPMASS=152.1060
+CHARGE=1+
+ADDUCT=[M+H]+
+NAME=2-(Methylamino)-1-phenylethanol [Chimeric]
+FORMULA=C9H13NO
+77.0391 0.140
+93.0578 0.210
+110.0601 0.890
+117.0704 0.340
+134.0964 0.920
+152.0706 0.650
+152.1069 1.000
+END IONS`;

@@ -1,0 +1,147 @@
+/* ============================================================================
+ * 质谱峰匹配与相似度分析引擎：Cosine / Modified Cosine / Reverse Cosine / Entropy (js/matcher.js)
+ * ============================================================================ */
+window.MSSpec = window.MSSpec || {};
+
+window.MSSpec.greedyBipartiteMatch = function (pa, pb, tol, shift = 0.0) {
+  const cands = [];
+  for (let i = 0; i < pa.length; i++) {
+    for (let j = 0; j < pb.length; j++) {
+      const err = pa[i].mz - (pb[j].mz + shift);
+      if (Math.abs(err) <= tol) {
+        cands.push({ prod: pa[i].rel * pb[j].rel, i, j, err });
+      }
+    }
+  }
+  cands.sort((x, y) => y.prod - x.prod);
+  const usedA = new Set();
+  const usedB = new Set();
+  const pairs = [];
+  let dot = 0, sumSqA = 0, sumSqB = 0;
+
+  for (const c of cands) {
+    if (!usedA.has(c.i) && !usedB.has(c.j)) {
+      usedA.add(c.i);
+      usedB.add(c.j);
+      pairs.push({ i: c.i, j: c.j, err: c.err });
+      dot += c.prod;
+      sumSqA += pa[c.i].rel * pa[c.i].rel;
+      sumSqB += pb[c.j].rel * pb[c.j].rel;
+    }
+  }
+  return { pairs, usedA, usedB, dot, sumSqA, sumSqB };
+};
+
+window.MSSpec.computeSpectralEntropy = function (probs) {
+  let s = 0;
+  for (const p of probs) {
+    if (p > 0) s -= p * Math.log(p);
+  }
+  return s;
+};
+
+window.MSSpec.analyzeSpectraPair = function (specA, specB, tol) {
+  if (!specA || !specB) return null;
+  const { greedyBipartiteMatch, computeSpectralEntropy } = window.MSSpec;
+  const pa = specA.peaks;
+  const pb = specB.peaks;
+
+  const normA = Math.sqrt(pa.reduce((s, p) => s + p.rel * p.rel, 0));
+  const normB = Math.sqrt(pb.reduce((s, p) => s + p.rel * p.rel, 0));
+
+  const direct = greedyBipartiteMatch(pa, pb, tol, 0.0);
+  const fwdCos = normA > 0 && normB > 0 ? direct.dot / (normA * normB) : 0;
+  const revCosA = direct.sumSqA > 0 && normB > 0 ? direct.dot / (Math.sqrt(direct.sumSqA) * normB) : 0;
+  const revCosB = normA > 0 && direct.sumSqB > 0 ? direct.dot / (normA * Math.sqrt(direct.sumSqB)) : 0;
+
+  const precDiff = specA.pepmass && specB.pepmass ? specA.pepmass - specB.pepmass : 0.0;
+  const modCands = [];
+  for (let i = 0; i < pa.length; i++) {
+    for (let j = 0; j < pb.length; j++) {
+      const errDirect = pa[i].mz - pb[j].mz;
+      if (Math.abs(errDirect) <= tol) {
+        modCands.push({ prod: pa[i].rel * pb[j].rel, i, j, err: errDirect, type: "Direct" });
+      } else if (Math.abs(precDiff) > tol) {
+        const errShift = pa[i].mz - (pb[j].mz + precDiff);
+        if (Math.abs(errShift) <= tol) {
+          modCands.push({ prod: pa[i].rel * pb[j].rel, i, j, err: errShift, type: "Modified" });
+        }
+      }
+    }
+  }
+  modCands.sort((x, y) => y.prod - x.prod);
+  const modUsedA = new Set();
+  const modUsedB = new Set();
+  const modPairs = [];
+  let modDot = 0;
+  for (const c of modCands) {
+    if (!modUsedA.has(c.i) && !modUsedB.has(c.j)) {
+      modUsedA.add(c.i);
+      modUsedB.add(c.j);
+      modPairs.push(c);
+      modDot += c.prod;
+    }
+  }
+  const modCos = normA > 0 && normB > 0 ? modDot / (normA * normB) : 0;
+
+  const sumIntA = pa.reduce((s, p) => s + p.rel, 0);
+  const sumIntB = pb.reduce((s, p) => s + p.rel, 0);
+  const probA = pa.map(p => (sumIntA > 0 ? p.rel / sumIntA : 0));
+  const probB = pb.map(p => (sumIntB > 0 ? p.rel / sumIntB : 0));
+  const sA = computeSpectralEntropy(probA);
+  const sB = computeSpectralEntropy(probB);
+  const probAB = [];
+  for (const pr of direct.pairs) probAB.push(0.5 * (probA[pr.i] + probB[pr.j]));
+  for (let i = 0; i < pa.length; i++) if (!direct.usedA.has(i)) probAB.push(0.5 * probA[i]);
+  for (let j = 0; j < pb.length; j++) if (!direct.usedB.has(j)) probAB.push(0.5 * probB[j]);
+  const sAB = computeSpectralEntropy(probAB);
+  const entropySim = Math.max(0, Math.min(1, 1 - (2 * sAB - sA - sB) / Math.LN2 / 2));
+
+  const matchedSumA = Array.from(direct.usedA).reduce((s, idx) => s + pa[idx].rel, 0);
+  const matchedSumB = Array.from(direct.usedB).reduce((s, idx) => s + pb[idx].rel, 0);
+  const covIntA = sumIntA > 0 ? (matchedSumA / sumIntA) * 100 : 0;
+  const covIntB = sumIntB > 0 ? (matchedSumB / sumIntB) * 100 : 0;
+  const unionCount = pa.length + pb.length - direct.pairs.length;
+  const jaccard = unionCount > 0 ? direct.pairs.length / unionCount : 0;
+
+  const detailRows = [];
+  for (const p of modPairs) {
+    detailRows.push({
+      mzA: pa[p.i].mz, relA: pa[p.i].rel,
+      mzB: pb[p.j].mz, relB: pb[p.j].rel,
+      errDa: p.err, type: p.type, sortMz: pa[p.i].mz
+    });
+  }
+  for (let i = 0; i < pa.length; i++) {
+    if (!modUsedA.has(i)) {
+      detailRows.push({ mzA: pa[i].mz, relA: pa[i].rel, mzB: null, relB: null, errDa: null, type: "Only A", sortMz: pa[i].mz });
+    }
+  }
+  for (let j = 0; j < pb.length; j++) {
+    if (!modUsedB.has(j)) {
+      detailRows.push({ mzA: null, relA: null, mzB: pb[j].mz, relB: pb[j].rel, errDa: null, type: "Only B", sortMz: pb[j].mz });
+    }
+  }
+  detailRows.sort((x, y) => x.sortMz - y.sortMz);
+
+  return {
+    matchedDirectA: direct.usedA,
+    matchedDirectB: direct.usedB,
+    matchedModA: modUsedA,
+    matchedModB: modUsedB,
+    modPairs,
+    directCount: direct.pairs.length,
+    modCount: modPairs.length,
+    modOnlyCount: modPairs.filter(x => x.type === "Modified").length,
+    fwdCos,
+    modCos,
+    revCosA,
+    revCosB,
+    entropySim,
+    covIntA,
+    covIntB,
+    jaccard,
+    precDiff,
+    detailRows
+  };
+};
