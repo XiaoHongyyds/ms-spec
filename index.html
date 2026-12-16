@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MS/MS 质谱可视化与匹配分析工作台</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --border: #dfe5ef;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent-red: #dc2626;
+      --accent-green: #059669;
+      --accent-amber: #d97706;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 17.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, select, input[type="number"], input[type="text"] {
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-success { background: var(--accent-green); color: #fff; border-color: var(--accent-green); }
+    .btn-success:hover { background: #047857; }
+    .btn-sm { padding: 3px 9px; font-size: 12px; }
+    .btn-xs { padding: 2px 7px; font-size: 11px; border-radius: 5px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    /* 顶部双栏：左输入框 + 右谱图目录 */
+    .workspace-top {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 14px;
+    }
+    @media (max-width: 980px) {
+      .workspace-top { grid-template-columns: 1fr; }
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .drop-zone {
+      position: relative;
+    }
+    .drop-zone.dragover textarea {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    textarea {
+      width: 100%;
+      height: 225px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #0f172a;
+      background: #fafbfd;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    textarea:focus {
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .parse-status {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 右侧谱图目录 */
+    .catalog-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .catalog-search {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .catalog-search:focus { border-color: var(--primary); }
+
+    .catalog-list {
+      height: 215px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fafbfd;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .catalog-empty {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .spec-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 9px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .spec-item:hover { border-color: #cbd5e1; background: #f8fafc; }
+    .spec-item.active-a { border-left: 3.5px solid var(--primary); background: #f8fbff; }
+    .spec-item.active-b { border-left: 3.5px solid var(--accent-red); background: #fff9f9; }
+    .spec-item.active-ab {
+      border-left: 3.5px solid var(--primary);
+      border-right: 3.5px solid var(--accent-red);
+      background: #f8fafc;
+    }
+
+    .spec-info {
+      min-width: 0;
+      flex: 1;
+      cursor: pointer;
+    }
+    .spec-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .spec-sub {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 1px;
+    }
+    .fmt-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .fmt-msp { background: #fef3c7; color: #92400e; }
+    .fmt-mgf { background: #dbeafe; color: #1e40af; }
+
+    .spec-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .role-btn {
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 5px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      cursor: pointer;
+    }
+    .role-btn:hover { background: #f1f5f9; }
+    .role-btn.on-a { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .role-btn.on-b { background: var(--accent-red); color: #fff; border-color: var(--accent-red); }
+
+    /* 中部绘图区工具栏 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .controls-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .field input[type="number"],
+    .field select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 7px;
+      color: var(--text);
+      background: #fff;
+    }
+    .field input[type="number"] { width: 70px; }
+
+    .metrics-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .metric-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .pill {
+      font-size: 12px;
+      padding: 2.5px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+    .pill strong { color: #0f172a; }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+    }
+
+    #spectrum-svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      user-select: none;
+      cursor: crosshair;
+    }
+
+    /* 下方分析面板 */
+    .analysis-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .analysis-tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #475569;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #eff6ff;
+      color: var(--primary);
+      border-color: #93c5fd;
+    }
+
+    .scores-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .score-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fafbfd;
+    }
+    .score-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .score-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .score-sub {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .meta-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 820px) {
+      .meta-compare-grid { grid-template-columns: 1fr; }
+    }
+
+    .meta-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .meta-box-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot-a { background: var(--primary); }
+    .dot-b { background: var(--accent-red); }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .meta-table th {
+      text-align: left;
+      color: var(--muted);
+      font-weight: 500;
+      padding: 3px 6px 3px 0;
+      width: 115px;
+      vertical-align: top;
+    }
+    .meta-table td {
+      color: #0f172a;
+      padding: 3px 0;
+      word-break: break-all;
+    }
+
+    .peak-table-wrap {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .peak-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .peak-table th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      text-align: left;
+      padding: 7px 10px;
+      font-weight: 600;
+      color: #334155;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .peak-table td {
+      padding: 5px 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .match-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .mb-direct { background: #dcfce7; color: #166534; }
+    .mb-mod { background: #fef3c7; color: #92400e; }
+    .mb-a { background: #eff6ff; color: #1e40af; }
+    .mb-b { background: #fee2e2; color: #991b1b; }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.93);
+      color: #f8fafc;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      white-space: nowrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 1100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .png-fallback-box {
+      margin-top: 10px;
+      padding: 12px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      border-radius: 8px;
+      display: none;
+    }
+    .png-fallback-box img {
+      max-width: 100%;
+      border: 1px solid var(--border);
+      background: #fff;
+      margin-top: 8px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>
+          MS/MS 质谱图生成与分析工作台
+          <span class="badge">v0.2 · 支持 MGF / MSP 批量目录 · 纯本地</span>
+        </h1>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btn-demo-single">单谱示例</button>
+        <button class="btn" id="btn-demo-batch">多谱混排示例 (MGF + MSP)</button>
+        <label class="btn" style="cursor:pointer;">
+          导入 .mgf / .msp 文件
+          <input type="file" id="file-input" accept=".mgf,.msp,.txt" multiple style="display:none;" />
+        </label>
+      </div>
+    </header>
+
+    <!-- 顶部：左侧粘贴输入区 + 右侧谱图目录选择器 -->
+    <section class="workspace-top">
+      <div class="card drop-zone" id="drop-zone">
+        <div class="panel-head">
+          <div class="panel-title">质谱输入区（支持粘贴 1 张或多张 MGF / MSP，或拖拽文件到此）</div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" id="btn-clear-input">清空</button>
+          </div>
+        </div>
+        <textarea id="input-raw" placeholder="粘贴 1 张或多张完整质谱：&#10;• MGF 格式：BEGIN IONS ... END IONS&#10;• MSP 格式：Name: ... Num Peaks: ...&#10;• 或纯 m/z intensity 峰表&#10;&#10;系统会自动识别所有谱图并列在右侧目录中，供您挑选 1 张（单谱）或 2 张（上下镜像对照）。"></textarea>
+        <div class="parse-status">
+          <span id="parse-summary">等待输入...</span>
+          <span style="color:#64748b;">提示：多张 MSP 请保留记录间的空行或以 <code>Name:</code> 开头分隔</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-head">
+          <div class="panel-title">
+            谱图目录（选择 1 个画单谱，或选择 A + B 上下对照）
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-xs" id="btn-swap-ab">交换 A/B</button>
+            <button class="btn btn-xs" id="btn-clear-b">仅看单谱 (取消 B)</button>
+          </div>
+        </div>
+        <div class="catalog-controls">
+          <input type="text" class="catalog-search" id="catalog-search" placeholder="过滤名称、公式、Precursor m/z 或 ID..." />
+          <span id="catalog-count" style="font-size:12px; color:var(--muted); white-space:nowrap;">0 张谱</span>
+        </div>
+        <div class="catalog-list" id="catalog-list">
+          <div class="catalog-empty">暂无解析到的谱图</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 中部：谱图绘图与复制区 -->
+    <section class="card">
+      <div class="toolbar">
+        <div class="controls-group">
+          <label class="field">
+            配色
+            <select id="opt-theme">
+              <option value="classic">经典蓝红（上蓝 / 下红）</option>
+              <option value="match">匹配高亮（直接绿 / 修饰橙 / 未匹配灰）</option>
+              <option value="mono">出版黑白（黑 / 深灰）</option>
+            </select>
+          </label>
+          <label class="field">
+            容差 (Da)
+            <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
+          </label>
+          <label class="field">
+            Top-N 标注
+            <input type="number" id="opt-topn" value="8" min="0" max="25" />
+          </label>
+          <label class="field">
+            m/z 范围
+            <input type="number" id="opt-xmin" placeholder="自动" step="10" />
+            <span>~</span>
+            <input type="number" id="opt-xmax" placeholder="自动" step="10" />
+            <button class="btn btn-sm" id="btn-reset-zoom">重置缩放</button>
+          </label>
+          <label class="field" style="cursor:pointer;">
+            <input type="checkbox" id="opt-autoy" checked />
+            纵坐标自适应
+          </label>
+          <label class="field" style="cursor:pointer;">
+            <input type="checkbox" id="opt-prec" checked />
+            母离子标记 (▼)
+          </label>
+        </div>
+
+        <div class="controls-group">
+          <button class="btn btn-primary" id="btn-copy-png">复制谱图 (PNG)</button>
+          <button class="btn" id="btn-copy-svg">复制 SVG</button>
+          <button class="btn btn-success" id="btn-dl-png">下载高清 PNG</button>
+          <button class="btn" id="btn-dl-svg">下载 SVG</button>
+        </div>
+      </div>
+
+      <div class="metrics-bar">
+        <div class="metric-pills" id="metrics-pills"></div>
+        <div style="font-size:12px; color:var(--muted);">
+          操作：<strong>拖拽框选</strong>可同步缩放横坐标并自适应纵坐标峰高，<strong>双击</strong>恢复全谱
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvas-stage">
+        <svg id="spectrum-svg" xmlns="http://www.w3.org/2000/svg" width="980" height="560" viewBox="0 0 980 560"></svg>
+      </div>
+
+      <div class="png-fallback-box" id="png-fallback-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>已生成 PNG 预览（若浏览器限制剪贴板写入，可在图片上右键 → “复制图像”）：</strong>
+          <button class="btn btn-sm" onclick="document.getElementById('png-fallback-box').style.display='none'">关闭</button>
+        </div>
+        <img id="png-fallback-img" alt="Rendered Spectrum PNG" />
+      </div>
+    </section>
+
+    <!-- 下方：基本信息与峰匹配分析面板 -->
+    <section class="card" id="analysis-panel">
+      <div class="analysis-header">
+        <div class="panel-title">谱图解析与峰匹配分析面板</div>
+        <div class="analysis-tabs">
+          <button class="tab-btn active" data-tab="overview">相似度与基本信息</button>
+          <button class="tab-btn" data-tab="peaks">逐峰匹配明细表</button>
+        </div>
+      </div>
+      <div id="analysis-body-overview"></div>
+      <div id="analysis-body-peaks" style="display:none;"></div>
+    </section>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ============ 1. 内置混排示例（MGF + MSP 共 4 张谱图，含嵌合谱、纯品 A、纯品 B 及结构类似物） ============
+    const DEMO_SINGLE_MGF = `BEGIN IONS
+TITLE=CHIMERA_01 | kaggle_casmi2026/gnps | CASMI26_GNPS_RG10_ROW37120
+SPECTRUMID=CASMI26_GNPS_RG10_ROW37120
+PEPMASS=447.1380
+CHARGE=1+
+ADDUCT=[M+H]+
+NAME=Nesbuvir [Chimeric]
+FORMULA=C22H23FN2O5S
+44.0494 0.05427
+58.0285 0.08887
+70.0648 0.1654
+106.0648 0.04351
+123.0236 0.20007
+173.5216 0.0583
+186.0119 0.07997
+223.0797 0.0575
+224.0866 0.04489
+227.0383 0.06517
+228.0341 0.14104
+229.0537 0.10001
+235.0793 0.07204
+236.0872 0.06988
+237.0955 0.06093
+238.1032 0.06645
+244.0650 0.28443
+245.0606 0.08088
+250.1028 0.31367
+252.1183 0.40568
+254.0497 0.06471
+264.0817 0.09152
+265.0863 0.04198
+268.1135 0.08469
+280.1304 0.13557
+285.1391 0.05868
+295.0906 0.04877
+300.1235 0.08505
+308.1319 0.07142
+318.1450 0.06057
+321.1243 0.05104
+331.1066 0.05044
+333.1245 0.08244
+340.1558 0.14764
+348.0972 0.06725
+356.1100 0.13224
+359.1404 0.15609
+368.1064 0.0928
+369.1157 0.11605
+377.1520 0.29524
+386.1168 0.05586
+404.1292 0.56213
+422.1389 0.06316
+447.1370 1.0
+447.1704 0.57613
+END IONS`;
+
+    const DEMO_BATCH_TEXT = `${DEMO_SINGLE_MGF}
+
+Name: PI4KIII beta inhibitor 3 (Pure NIST26 Ref B)
+NIST#: 4728133
+Formula: C22H22N8OS
+InChIKey: UWTRKIJAGTTXNM-UHFFFAOYSA-N
+Precursor_type: [M+H]+
+PrecursorMZ: 447.1710
+Instrument_type: HCD
+Collision_energy: NCE=40%
+Num Peaks: 19
+223.0793 47.0
+224.0870 13.0
+235.0795 16.0
+236.0873 79.0
+237.0950 28.0
+238.1028 24.0
+244.0649 17.0
+250.1027 298.0
+252.1184 261.0
+264.0819 36.0
+268.1133 49.0
+280.1333 11.0
+308.1330 22.0
+340.1544 103.0
+356.1072 15.0
+359.1394 128.0
+377.1499 126.0
+404.1286 588.0
+447.1710 999.0
+
+Name: Nesbuvir (Pure NIST26 Ref A)
+NIST#: 4353257
+Formula: C22H23FN2O5S
+InChIKey: WTDWVLJJJOTABN-UHFFFAOYSA-N
+Precursor_type: [M+H]+
+PrecursorMZ: 447.1384
+Instrument_type: HCD
+Collision_energy: NCE=54% 50eV
+Num Peaks: 17
+58.0288 235.4
+123.0242 999.0
+186.0121 71.0
+227.0385 65.0
+228.0344 148.0
+229.0540 105.0
+244.0652 240.0
+245.0609 78.0
+265.0866 44.0
+285.1395 62.0
+295.0910 51.0
+300.1238 88.0
+333.1249 85.0
+368.1068 96.0
+369.1160 120.0
+422.1392 67.0
+447.1384 820.0
+
+BEGIN IONS
+TITLE=CHIMERA_02 | Acetaminophen + (R)-2-(Methylamino)-1-phenylethanol
+SPECTRUMID=CASMI26_GNPS_RG10_ROW58653
+PEPMASS=152.1060
+CHARGE=1+
+ADDUCT=[M+H]+
+NAME=2-(Methylamino)-1-phenylethanol [Chimeric]
+FORMULA=C9H13NO
+77.0391 0.140
+93.0578 0.210
+110.0601 0.890
+117.0704 0.340
+134.0964 0.920
+152.0706 0.650
+152.1069 1.000
+END IONS`;
+
+    // ============ 2. 统一质谱解析器：支持多条 MGF + 多条 MSP + 纯峰表 ============
+    function finalizeParsedRecord(meta, rawPeaks, formatTag, index) {
+      if (rawPeaks.length === 0) return null;
+      // 按 m/z 排序
+      const sorted = rawPeaks.slice().sort((a, b) => a.mz - b.mz);
+      const maxInt = Math.max(...sorted.map(p => p.intensity));
+      const peaks = sorted.map(p => ({
+        mz: p.mz,
+        raw: p.intensity,
+        rel: maxInt > 0 ? (p.intensity / maxInt) * 100.0 : 0
+      }));
+
+      let pepmass = null;
+      const rawPep = meta["PEPMASS"] || meta["PRECURSORMZ"] || meta["PRECURSOR_MZ"];
+      if (rawPep) {
+        const m = String(rawPep).match(/(\d+(?:\.\d+)?)/);
+        if (m) pepmass = parseFloat(m[1]);
+      }
+
+      const title = meta["NAME"] || meta["TITLE"] || meta["SPECTRUMID"] || `Spectrum #${index + 1}`;
+      const basePeak = peaks.reduce((best, cur) => (cur.rel > best.rel ? cur : best), peaks[0]);
+
+      return {
+        id: `spec_${index}_${Math.random().toString(36).slice(2, 7)}`,
+        index: index + 1,
+        format: formatTag,
+        title,
+        pepmass,
+        formula: meta["FORMULA"] || "",
+        adduct: meta["ADDUCT"] || meta["PRECURSOR_TYPE"] || "",
+        charge: meta["CHARGE"] || "",
+        ionMode: meta["ION_MODE"] || meta["IONMODE"] || "",
+        inchikey: meta["INCHIKEY"] || "",
+        smiles: meta["SMILES"] || "",
+        instrument: meta["INSTRUMENT_TYPE"] || meta["INSTRUMENT"] || "",
+        ce: meta["COLLISION_ENERGY"] || "",
+        spectrumId: meta["SPECTRUMID"] || meta["NIST#"] || meta["DB#"] || "",
+        comments: meta["COMMENTS"] || "",
+        meta,
+        peaks,
+        maxInt,
+        basePeakMz: basePeak ? basePeak.mz : null
+      };
+    }
+
+    function parsePeakTokens(line) {
+      // 兼容同行分号分隔的 MSP 峰对（例如 "58.02 100; 70.06 200;"）及常规双列空格/制表符分隔
+      const out = [];
+      const segments = line.split(";");
+      for (const seg of segments) {
+        const s = seg.trim();
+        if (!s) continue;
+        const m = s.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/);
+        if (m) {
+          const mz = parseFloat(m[1]);
+          const intensity = parseFloat(m[2]);
+          if (Number.isFinite(mz) && Number.isFinite(intensity) && intensity > 0) {
+            out.push({ mz, intensity });
+          }
+        }
+      }
+      return out;
+    }
+
+    function parseMultiSpectra(rawText) {
+      const text = (rawText || "").trim();
+      if (!text) return [];
+
+      const lines = text.split(/\r?\n/);
+      const results = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const trimmed = lines[i].trim();
+        if (!trimmed || trimmed.startsWith("#")) {
+          i++;
+          continue;
+        }
+
+        // Case 1: MGF 块 (BEGIN IONS ... END IONS)
+        if (/^BEGIN\s+IONS$/i.test(trimmed)) {
+          i++;
+          const meta = {};
+          const peaks = [];
+          while (i < lines.length) {
+            const l = lines[i].trim();
+            i++;
+            if (/^END\s+IONS$/i.test(l)) break;
+            if (!l || l.startsWith("#")) continue;
+            const eq = l.match(/^([A-Za-z0-9_\-\s#]+?)=(.*)$/);
+            if (eq && !/^\d/.test(eq[1].trim())) {
+              meta[eq[1].trim().toUpperCase()] = eq[2].trim();
+              continue;
+            }
+            const parsed = parsePeakTokens(l);
+            if (parsed.length) peaks.push(...parsed);
+          }
+          const rec = finalizeParsedRecord(meta, peaks, "MGF", results.length);
+          if (rec) results.push(rec);
+          continue;
+        }
+
+        // Case 2: MSP 块 (以 Name: 或 KEY: VALUE 开头) 或纯峰表
+        const isMetaLine = l => {
+          const mEq = l.match(/^([A-Za-z0-9_\-\s#]+?)=(.*)$/);
+          if (mEq && !/^\d/.test(mEq[1].trim())) return { k: mEq[1].trim().toUpperCase(), v: mEq[2].trim() };
+          const mCol = l.match(/^([A-Za-z0-9_\-\s#]+?):\s*(.*)$/);
+          if (mCol && !/^\d/.test(mCol[1].trim())) return { k: mCol[1].trim().toUpperCase(), v: mCol[2].trim() };
+          return null;
+        };
+
+        const meta = {};
+        const peaks = [];
+        let sawPeaks = false;
+        let sawHeader = false;
+        let expectedPeaks = null;
+
+        while (i < lines.length) {
+          const l = lines[i].trim();
+          if (/^BEGIN\s+IONS$/i.test(l)) break; // 遇到下一段 MGF
+          if (!l) {
+            i++;
+            if (sawPeaks) break; // MSP 记录通常以空行结尾
+            continue;
+          }
+          const kv = isMetaLine(l);
+          if (kv) {
+            // 若已经读取过峰，再次遇到 Name: / Title: 则意味着新 MSP 记录开始
+            if (sawPeaks && (kv.k === "NAME" || kv.k === "TITLE")) {
+              break;
+            }
+            sawHeader = true;
+            if (kv.k === "NUM PEAKS") {
+              expectedPeaks = parseInt(kv.v, 10);
+            } else {
+              // 保留多条 Synon 之外的常见字段
+              meta[kv.k] = meta[kv.k] ? `${meta[kv.k]}; ${kv.v}` : kv.v;
+            }
+            i++;
+            continue;
+          }
+          const parsed = parsePeakTokens(l);
+          if (parsed.length) {
+            peaks.push(...parsed);
+            sawPeaks = true;
+            i++;
+            // 若已知 Num Peaks 且已读满并且下一行又是 Name:，后续循环自然会切分
+            continue;
+          }
+          i++;
+        }
+
+        const fmt = sawHeader ? "MSP" : "TXT";
+        const rec = finalizeParsedRecord(meta, peaks, fmt, results.length);
+        if (rec) results.push(rec);
+      }
+
+      return results;
+    }
+
+    // ============ 3. 专业峰匹配与多维度相似度算法 ============
+    function greedyBipartiteMatch(pa, pb, tol, shift = 0.0) {
+      // shift: 匹配条件 |mz_a - (mz_b + shift)| <= tol
+      const cands = [];
+      for (let i = 0; i < pa.length; i++) {
+        for (let j = 0; j < pb.length; j++) {
+          const err = pa[i].mz - (pb[j].mz + shift);
+          if (Math.abs(err) <= tol) {
+            cands.push({ prod: pa[i].rel * pb[j].rel, i, j, err });
+          }
+        }
+      }
+      cands.sort((x, y) => y.prod - x.prod);
+      const usedA = new Set();
+      const usedB = new Set();
+      const pairs = [];
+      let dot = 0;
+      let sumSqA = 0;
+      let sumSqB = 0;
+
+      for (const c of cands) {
+        if (!usedA.has(c.i) && !usedB.has(c.j)) {
+          usedA.add(c.i);
+          usedB.add(c.j);
+          pairs.push({ i: c.i, j: c.j, err: c.err });
+          dot += c.prod;
+          sumSqA += pa[c.i].rel * pa[c.i].rel;
+          sumSqB += pb[c.j].rel * pb[c.j].rel;
+        }
+      }
+      return { pairs, usedA, usedB, dot, sumSqA, sumSqB };
+    }
+
+    function computeSpectralEntropy(probs) {
+      let s = 0;
+      for (const p of probs) {
+        if (p > 0) s -= p * Math.log(p);
+      }
+      return s;
+    }
+
+    function analyzeSpectraPair(specA, specB, tol) {
+      if (!specA || !specB) return null;
+      const pa = specA.peaks;
+      const pb = specB.peaks;
+
+      const normA = Math.sqrt(pa.reduce((s, p) => s + p.rel * p.rel, 0));
+      const normB = Math.sqrt(pb.reduce((s, p) => s + p.rel * p.rel, 0));
+
+      // 1) 标准直接匹配 (Direct Cosine, Reverse Cosine, Spectral Entropy)
+      const direct = greedyBipartiteMatch(pa, pb, tol, 0.0);
+      const fwdCos = normA > 0 && normB > 0 ? direct.dot / (normA * normB) : 0;
+      const revCosA = direct.sumSqA > 0 && normB > 0 ? direct.dot / (Math.sqrt(direct.sumSqA) * normB) : 0;
+      const revCosB = normA > 0 && direct.sumSqB > 0 ? direct.dot / (normA * Math.sqrt(direct.sumSqB)) : 0;
+
+      // 2) Modified Cosine (同时允许 Direct 与 Precursor-Shifted 峰匹配)
+      const precDiff = specA.pepmass && specB.pepmass ? specA.pepmass - specB.pepmass : 0.0;
+      const modCands = [];
+      for (let i = 0; i < pa.length; i++) {
+        for (let j = 0; j < pb.length; j++) {
+          const errDirect = pa[i].mz - pb[j].mz;
+          if (Math.abs(errDirect) <= tol) {
+            modCands.push({ prod: pa[i].rel * pb[j].rel, i, j, err: errDirect, type: "Direct" });
+          } else if (Math.abs(precDiff) > tol) {
+            const errShift = pa[i].mz - (pb[j].mz + precDiff);
+            if (Math.abs(errShift) <= tol) {
+              modCands.push({ prod: pa[i].rel * pb[j].rel, i, j, err: errShift, type: "Modified" });
+            }
+          }
+        }
+      }
+      modCands.sort((x, y) => y.prod - x.prod);
+      const modUsedA = new Set();
+      const modUsedB = new Set();
+      const modPairs = [];
+      let modDot = 0;
+      for (const c of modCands) {
+        if (!modUsedA.has(c.i) && !modUsedB.has(c.j)) {
+          modUsedA.add(c.i);
+          modUsedB.add(c.j);
+          modPairs.push(c);
+          modDot += c.prod;
+        }
+      }
+      const modCos = normA > 0 && normB > 0 ? modDot / (normA * normB) : 0;
+
+      // 3) Spectral Entropy Similarity (Li et al., Nature Methods 2021)
+      const sumIntA = pa.reduce((s, p) => s + p.rel, 0);
+      const sumIntB = pb.reduce((s, p) => s + p.rel, 0);
+      const probA = pa.map(p => (sumIntA > 0 ? p.rel / sumIntA : 0));
+      const probB = pb.map(p => (sumIntB > 0 ? p.rel / sumIntB : 0));
+      const sA = computeSpectralEntropy(probA);
+      const sB = computeSpectralEntropy(probB);
+      const probAB = [];
+      for (const pr of direct.pairs) {
+        probAB.push(0.5 * (probA[pr.i] + probB[pr.j]));
+      }
+      for (let i = 0; i < pa.length; i++) {
+        if (!direct.usedA.has(i)) probAB.push(0.5 * probA[i]);
+      }
+      for (let j = 0; j < pb.length; j++) {
+        if (!direct.usedB.has(j)) probAB.push(0.5 * probB[j]);
+      }
+      const sAB = computeSpectralEntropy(probAB);
+      const entropySim = Math.max(0, Math.min(1, 1 - (2 * sAB - sA - sB) / Math.LN2 / 2));
+
+      // 4) 峰覆盖率与 Jaccard / 解释强度比例
+      const matchedSumA = Array.from(direct.usedA).reduce((s, idx) => s + pa[idx].rel, 0);
+      const matchedSumB = Array.from(direct.usedB).reduce((s, idx) => s + pb[idx].rel, 0);
+      const covIntA = sumIntA > 0 ? (matchedSumA / sumIntA) * 100 : 0;
+      const covIntB = sumIntB > 0 ? (matchedSumB / sumIntB) * 100 : 0;
+      const unionCount = pa.length + pb.length - direct.pairs.length;
+      const jaccard = unionCount > 0 ? direct.pairs.length / unionCount : 0;
+
+      // 5) 生成逐峰明细表行
+      const detailRows = [];
+      for (const p of modPairs) {
+        detailRows.push({
+          mzA: pa[p.i].mz,
+          relA: pa[p.i].rel,
+          mzB: pb[p.j].mz,
+          relB: pb[p.j].rel,
+          errDa: p.err,
+          type: p.type,
+          sortMz: pa[p.i].mz
+        });
+      }
+      for (let i = 0; i < pa.length; i++) {
+        if (!modUsedA.has(i)) {
+          detailRows.push({
+            mzA: pa[i].mz,
+            relA: pa[i].rel,
+            mzB: null,
+            relB: null,
+            errDa: null,
+            type: "Only A",
+            sortMz: pa[i].mz
+          });
+        }
+      }
+      for (let j = 0; j < pb.length; j++) {
+        if (!modUsedB.has(j)) {
+          detailRows.push({
+            mzA: null,
+            relA: null,
+            mzB: pb[j].mz,
+            relB: pb[j].rel,
+            errDa: null,
+            type: "Only B",
+            sortMz: pb[j].mz
+          });
+        }
+      }
+      detailRows.sort((x, y) => x.sortMz - y.sortMz);
+
+      return {
+        matchedDirectA: direct.usedA,
+        matchedDirectB: direct.usedB,
+        matchedModA: modUsedA,
+        matchedModB: modUsedB,
+        modPairs,
+        directCount: direct.pairs.length,
+        modCount: modPairs.length,
+        modOnlyCount: modPairs.filter(x => x.type === "Modified").length,
+        fwdCos,
+        modCos,
+        revCosA,
+        revCosB,
+        entropySim,
+        covIntA,
+        covIntB,
+        jaccard,
+        precDiff,
+        detailRows
+      };
+    }
+
+    // ============ 4. 应用状态与目录管理 ============
+    const state = {
+      catalog: [],
+      selectedAId: null,
+      selectedBId: null,
+      activeTab: "overview",
+      analysis: null,
+      zoomRange: null,
+      dragStartX: null,
+      renderedBounds: null
+    };
+
+    function getSelectedA() {
+      return state.catalog.find(s => s.id === state.selectedAId) || null;
+    }
+    function getSelectedB() {
+      return state.catalog.find(s => s.id === state.selectedBId) || null;
+    }
+
+    function onInputParsed() {
+      const text = document.getElementById("input-raw").value;
+      const parsed = parseMultiSpectra(text);
+      state.catalog = parsed;
+      state.zoomRange = null;
+
+      if (parsed.length === 0) {
+        state.selectedAId = null;
+        state.selectedBId = null;
+      } else if (parsed.length === 1) {
+        state.selectedAId = parsed[0].id;
+        state.selectedBId = null;
+      } else {
+        state.selectedAId = parsed[0].id;
+        state.selectedBId = parsed[1].id;
+      }
+
+      const mgfCnt = parsed.filter(x => x.format === "MGF").length;
+      const mspCnt = parsed.filter(x => x.format === "MSP").length;
+      const txtCnt = parsed.filter(x => x.format === "TXT").length;
+      const sumEl = document.getElementById("parse-summary");
+      if (parsed.length === 0) {
+        sumEl.textContent = "等待输入...";
+        sumEl.style.color = "var(--muted)";
+      } else {
+        const parts = [];
+        if (mgfCnt) parts.push(`MGF ${mgfCnt}`);
+        if (mspCnt) parts.push(`MSP ${mspCnt}`);
+        if (txtCnt) parts.push(`峰表 ${txtCnt}`);
+        sumEl.textContent = `共识别 ${parsed.length} 张谱图（${parts.join(" · ")}）`;
+        sumEl.style.color = "var(--accent-green)";
+      }
+
+      renderCatalog();
+      renderSpectrum();
+    }
+
+    function renderCatalog() {
+      const listEl = document.getElementById("catalog-list");
+      const query = document.getElementById("catalog-search").value.trim().toLowerCase();
+      const filtered = state.catalog.filter(s => {
+        if (!query) return true;
+        return (
+          s.title.toLowerCase().includes(query) ||
+          s.formula.toLowerCase().includes(query) ||
+          s.spectrumId.toLowerCase().includes(query) ||
+          (s.pepmass && s.pepmass.toFixed(4).includes(query))
+        );
+      });
+
+      document.getElementById("catalog-count").textContent = `${filtered.length} / ${state.catalog.length} 张谱`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="catalog-empty">${state.catalog.length ? "没有匹配过滤条件的谱图" : "请在左侧粘贴 MGF / MSP 质谱文本"}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map(s => {
+          const isA = s.id === state.selectedAId;
+          const isB = s.id === state.selectedBId;
+          const cls = isA && isB ? "active-ab" : isA ? "active-a" : isB ? "active-b" : "";
+          const fmtCls = s.format === "MSP" ? "fmt-msp" : "fmt-mgf";
+          return `
+            <div class="spec-item ${cls}">
+              <div class="spec-info" onclick="quickSelect('${s.id}')">
+                <div class="spec-name" title="${escapeXml(s.title)}">#${s.index} ${escapeXml(s.title)}</div>
+                <div class="spec-sub">
+                  <span class="fmt-tag ${fmtCls}">${s.format}</span>
+                  <span>${s.pepmass ? `m/z ${s.pepmass.toFixed(4)}` : "无母离子"}</span>
+                  <span>${s.peaks.length} peaks</span>
+                  ${s.formula ? `<span>${escapeXml(s.formula)}</span>` : ""}
+                </div>
+              </div>
+              <div class="spec-actions">
+                <button class="role-btn ${isA ? "on-a" : ""}" onclick="setRoleA('${s.id}')">A (上)</button>
+                <button class="role-btn ${isB ? "on-b" : ""}" onclick="setRoleB('${s.id}')">B (下)</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.setRoleA = function (id) {
+      state.selectedAId = state.selectedAId === id && state.selectedBId ? null : id;
+      if (!state.selectedAId && !state.selectedBId) state.selectedAId = id;
+      state.zoomRange = null;
+      renderCatalog();
+      renderSpectrum();
+    };
+
+    window.setRoleB = function (id) {
+      state.selectedBId = state.selectedBId === id ? null : id;
+      state.zoomRange = null;
+      renderCatalog();
+      renderSpectrum();
+    };
+
+    window.quickSelect = function (id) {
+      // 单击条目名称：若当前有 B 则替换 A，若无 B 则单谱查看该谱图
+      state.selectedAId = id;
+      state.zoomRange = null;
+      renderCatalog();
+      renderSpectrum();
+    };
+
+    // ============ 5. SVG 渲染引擎（含纵坐标自适应） ============
+    const svgEl = document.getElementById("spectrum-svg");
+    const tooltipEl = document.getElementById("tooltip");
+
+    function niceTicks(min, max, count = 7) {
+      const span = max - min;
+      if (span <= 0) return [min];
+      const roughStep = span / count;
+      const pow10 = Math.pow(10, Math.floor(Math.log10(roughStep)));
+      const frac = roughStep / pow10;
+      let step = pow10;
+      if (frac > 5) step = 10 * pow10;
+      else if (frac > 2) step = 5 * pow10;
+      else if (frac > 1) step = 2 * pow10;
+
+      const start = Math.ceil(min / step) * step;
+      const ticks = [];
+      for (let v = start; v <= max + 1e-9; v += step) {
+        ticks.push(Number(v.toFixed(6)));
+      }
+      return ticks;
+    }
+
+    function niceYMax(peakMaxRel) {
+      if (!Number.isFinite(peakMaxRel) || peakMaxRel <= 0) return 100;
+      if (peakMaxRel >= 85) return 100;
+      const steps = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100];
+      for (const s of steps) {
+        if (peakMaxRel <= s) return s;
+      }
+      return 100;
+    }
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function computeLabelPlacements(peaks, xScale, yZero, yDir, plotH, yMax, topN, minX, maxX) {
+      if (topN <= 0) return [];
+      const visiblePeaks = peaks.filter(p => p.mz >= minX && p.mz <= maxX);
+      const minShowRel = yMax * 0.02;
+      const inView = visiblePeaks
+        .filter(p => p.rel >= minShowRel)
+        .sort((a, b) => b.rel - a.rel)
+        .slice(0, topN);
+
+      const placed = [];
+      const labelW = 46;
+      const labelH = 14;
+      const stems = visiblePeaks.map(p => ({
+        x: xScale(p.mz),
+        tipY: yZero + yDir * Math.min(1, p.rel / yMax) * plotH
+      }));
+
+      for (const p of inView) {
+        const cx = xScale(p.mz);
+        const tipY = yZero + yDir * Math.min(1, p.rel / yMax) * plotH;
+        const ly = yDir < 0 ? tipY - 6 : tipY + 13;
+
+        const offsets = [0, -18, 18, -32, 32];
+        let chosenX = null;
+
+        for (const dx of offsets) {
+          const candX = cx + dx;
+          const overlapsLabel = placed.some(
+            q => Math.abs(q.x - candX) < labelW && Math.abs(q.y - ly) < labelH
+          );
+          if (overlapsLabel) continue;
+
+          const hitsOtherStem = stems.some(st => {
+            if (Math.abs(st.x - cx) < 0.5) return false;
+            const nearHoriz = Math.abs(st.x - candX) < 23;
+            const stemCrossesY = yDir < 0 ? st.tipY <= ly + 2 : st.tipY >= ly - 10;
+            return nearHoriz && stemCrossesY;
+          });
+          if (!hitsOtherStem) {
+            chosenX = candX;
+            break;
+          }
+        }
+
+        if (chosenX === null) {
+          const overlapsLabel = placed.some(
+            q => Math.abs(q.x - cx) < labelW && Math.abs(q.y - ly) < labelH
+          );
+          if (!overlapsLabel) chosenX = cx;
+        }
+
+        if (chosenX !== null) {
+          placed.push({ x: chosenX, y: ly, text: p.mz.toFixed(4), mz: p.mz, rel: p.rel });
+        }
+      }
+      return placed;
+    }
+
+    function renderSpectrum() {
+      const specA = getSelectedA();
+      const specB = getSelectedB();
+      const isMirror = !!(specA && specB);
+      const singleSpec = specA || specB;
+
+      if (!singleSpec) {
+        svgEl.setAttribute("viewBox", "0 0 980 260");
+        svgEl.setAttribute("width", "980");
+        svgEl.setAttribute("height", "260");
+        svgEl.innerHTML = `
+          <rect x="0" y="0" width="980" height="260" fill="#ffffff"/>
+          <text x="490" y="130" text-anchor="middle" fill="#94a3b8" font-size="14.5">
+            请在上方输入质谱（MGF / MSP）并在右侧目录选择 1 张（单谱）或 2 张（上下对照）
+          </text>`;
+        document.getElementById("metrics-pills").innerHTML = "";
+        state.analysis = null;
+        renderAnalysisPanel(null, null, null);
+        return;
+      }
+
+      const tol = parseFloat(document.getElementById("opt-tol").value) || 0.02;
+      const topN = parseInt(document.getElementById("opt-topn").value, 10) || 0;
+      const theme = document.getElementById("opt-theme").value;
+      const showPrec = document.getElementById("opt-prec").checked;
+      const autoY = document.getElementById("opt-autoy").checked;
+
+      const analysis = isMirror ? analyzeSpectraPair(specA, specB, tol) : null;
+      state.analysis = analysis;
+
+      // X 轴范围
+      const allMzs = [];
+      if (specA) {
+        specA.peaks.forEach(p => allMzs.push(p.mz));
+        if (specA.pepmass) allMzs.push(specA.pepmass);
+      }
+      if (specB) {
+        specB.peaks.forEach(p => allMzs.push(p.mz));
+        if (specB.pepmass) allMzs.push(specB.pepmass);
+      }
+      const dataMin = Math.min(...allMzs);
+      const dataMax = Math.max(...allMzs);
+      const pad = Math.max(15, (dataMax - dataMin) * 0.06);
+
+      const manualMin = parseFloat(document.getElementById("opt-xmin").value);
+      const manualMax = parseFloat(document.getElementById("opt-xmax").value);
+      let xMin = state.zoomRange ? state.zoomRange[0] : (Number.isFinite(manualMin) ? manualMin : Math.max(0, Math.floor((dataMin - pad) / 10) * 10));
+      let xMax = state.zoomRange ? state.zoomRange[1] : (Number.isFinite(manualMax) ? manualMax : Math.ceil((dataMax + pad) / 10) * 10);
+      if (xMax <= xMin) { xMin = 0; xMax = dataMax + 20; }
+
+      // 自适应纵坐标上限：仅根据当前可见 m/z 窗口 [xMin, xMax] 内的最高峰决定！
+      const visPeaksA = specA ? specA.peaks.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
+      const visPeaksB = specB ? specB.peaks.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
+      const maxVisA = visPeaksA.length ? Math.max(...visPeaksA.map(p => p.rel)) : 0;
+      const maxVisB = visPeaksB.length ? Math.max(...visPeaksB.map(p => p.rel)) : 0;
+
+      let yMaxA = 100;
+      let yMaxB = 100;
+      if (autoY) {
+        if (isMirror) {
+          yMaxA = visPeaksA.length ? niceYMax(maxVisA) : 100;
+          yMaxB = visPeaksB.length ? niceYMax(maxVisB) : 100;
+        } else {
+          const singleMax = Math.max(maxVisA, maxVisB);
+          yMaxA = yMaxB = singleMax > 0 ? niceYMax(singleMax) : 100;
+        }
+      }
+
+      const W = 980;
+      const H = isMirror ? 560 : 395;
+      svgEl.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svgEl.setAttribute("width", String(W));
+      svgEl.setAttribute("height", String(H));
+
+      const margin = { left: 74, right: 34, top: isMirror ? 56 : 48, bottom: 54 };
+      const plotW = W - margin.left - margin.right;
+      const plotH = H - margin.top - margin.bottom;
+
+      const xScale = mz => margin.left + ((mz - xMin) / (xMax - xMin)) * plotW;
+      state.renderedBounds = { left: margin.left, right: W - margin.right, top: margin.top, bottom: H - margin.bottom, xMin, xMax };
+
+      const palette = {
+        classic: { a: "#2563eb", aMatch: "#2563eb", aMod: "#2563eb", b: "#dc2626", bMatch: "#dc2626", bMod: "#dc2626", axis: "#1e293b" },
+        match:   { a: "#94a3b8", aMatch: "#059669", aMod: "#d97706", b: "#94a3b8", bMatch: "#059669", bMod: "#d97706", axis: "#1e293b" },
+        mono:    { a: "#111827", aMatch: "#111827", aMod: "#111827", b: "#4b5563", bMatch: "#4b5563", bMod: "#4b5563", axis: "#111827" }
+      }[theme];
+
+      const parts = [];
+      parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
+      parts.push(`<rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}" fill="#ffffff" stroke="${palette.axis}" stroke-width="1.3"/>`);
+
+      const xTicks = niceTicks(xMin, xMax, 8);
+      for (const xt of xTicks) {
+        const px = xScale(xt);
+        parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top}" x2="${px.toFixed(2)}" y2="${margin.top + plotH}" stroke="#f1f5f9" stroke-width="1"/>`);
+        parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top + plotH}" x2="${px.toFixed(2)}" y2="${margin.top + plotH + 5}" stroke="${palette.axis}" stroke-width="1.2"/>`);
+        parts.push(`<text x="${px.toFixed(2)}" y="${margin.top + plotH + 20}" text-anchor="middle" font-size="11.5" fill="#334155">${xt}</text>`);
+      }
+
+      parts.push(`<text x="${(margin.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="13" font-weight="600" font-style="italic" fill="#0f172a">m/z</text>`);
+      parts.push(`<text x="20" y="${(margin.top + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="600" fill="#0f172a" transform="rotate(-90 20 ${(margin.top + plotH / 2).toFixed(1)})">Relative Intensity (%)</text>`);
+
+      if (isMirror) {
+        const yMid = margin.top + plotH / 2;
+        const halfH = plotH / 2 - 30;
+
+        // 上半轴（A）刻度自适应 yMaxA
+        for (const frac of [1.0, 0.5]) {
+          const val = Number((yMaxA * frac).toFixed(1));
+          const py = yMid - frac * halfH;
+          parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
+          parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.2"/>`);
+          parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#334155">${val}</text>`);
+        }
+        // 中间 0 刻度
+        parts.push(`<line x1="${margin.left - 5}" y1="${yMid.toFixed(2)}" x2="${margin.left}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.2"/>`);
+        parts.push(`<text x="${margin.left - 9}" y="${(yMid + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#334155">0</text>`);
+        // 下半轴（B）刻度自适应 yMaxB
+        for (const frac of [0.5, 1.0]) {
+          const val = Number((yMaxB * frac).toFixed(1));
+          const py = yMid + frac * halfH;
+          parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
+          parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.2"/>`);
+          parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#334155">${val}</text>`);
+        }
+
+        parts.push(`<line x1="${margin.left}" y1="${yMid.toFixed(2)}" x2="${margin.left + plotW}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.3"/>`);
+
+        const titleA = `${specA.title}${specA.pepmass ? ` (m/z ${specA.pepmass.toFixed(4)})` : ""}`;
+        const titleB = `${specB.title}${specB.pepmass ? ` (m/z ${specB.pepmass.toFixed(4)})` : ""}`;
+        parts.push(`<rect x="${margin.left}" y="11" width="10" height="10" rx="2" fill="${palette.aMatch}"/>`);
+        parts.push(`<text x="${margin.left + 15}" y="20" font-size="12" font-weight="600" fill="#0f172a">Top (A): ${escapeXml(titleA)}</text>`);
+        parts.push(`<rect x="${margin.left}" y="30" width="10" height="10" rx="2" fill="${palette.bMatch}"/>`);
+        parts.push(`<text x="${margin.left + 15}" y="39" font-size="12" font-weight="600" fill="#0f172a">Bottom (B): ${escapeXml(titleB)}</text>`);
+
+        if (analysis) {
+          parts.push(`<text x="${W - margin.right}" y="20" text-anchor="end" font-size="11.5" font-weight="600" fill="#334155">Cos: ${analysis.fwdCos.toFixed(3)}  |  ModCos: ${analysis.modCos.toFixed(3)}  |  RevCos(A): ${analysis.revCosA.toFixed(3)}</text>`);
+        }
+
+        parts.push(`<defs><clipPath id="plot-clip"><rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
+        parts.push(`<g clip-path="url(#plot-clip)">`);
+
+        specA.peaks.forEach((p, idx) => {
+          if (p.mz < xMin || p.mz > xMax) return;
+          const px = xScale(p.mz);
+          const py = yMid - Math.min(1, p.rel / yMaxA) * halfH;
+          const isDirect = analysis && analysis.matchedDirectA.has(idx);
+          const isMod = analysis && !isDirect && analysis.matchedModA.has(idx);
+          const col = isDirect ? palette.aMatch : isMod ? palette.aMod : palette.a;
+          const mState = isDirect ? "direct" : isMod ? "mod" : "none";
+          parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.0 : 1.5}"/>`);
+          parts.push(`<line class="peak-hit" data-side="A" data-idx="${idx}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+        });
+
+        specB.peaks.forEach((p, idx) => {
+          if (p.mz < xMin || p.mz > xMax) return;
+          const px = xScale(p.mz);
+          const py = yMid + Math.min(1, p.rel / yMaxB) * halfH;
+          const isDirect = analysis && analysis.matchedDirectB.has(idx);
+          const isMod = analysis && !isDirect && analysis.matchedModB.has(idx);
+          const col = isDirect ? palette.bMatch : isMod ? palette.bMod : palette.b;
+          const mState = isDirect ? "direct" : isMod ? "mod" : "none";
+          parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.0 : 1.5}"/>`);
+          parts.push(`<line class="peak-hit" data-side="B" data-idx="${idx}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+        });
+
+        if (showPrec) {
+          if (specA.pepmass && specA.pepmass >= xMin && specA.pepmass <= xMax) {
+            const px = xScale(specA.pepmass);
+            parts.push(`<polygon points="${px - 5},${margin.top + 1} ${px + 5},${margin.top + 1} ${px},${margin.top + 8}" fill="${palette.aMatch}"/>`);
+          }
+          if (specB.pepmass && specB.pepmass >= xMin && specB.pepmass <= xMax) {
+            const px = xScale(specB.pepmass);
+            parts.push(`<polygon points="${px - 5},${margin.top + plotH - 1} ${px + 5},${margin.top + plotH - 1} ${px},${margin.top + plotH - 8}" fill="${palette.bMatch}"/>`);
+          }
+        }
+
+        const labelsA = computeLabelPlacements(specA.peaks, xScale, yMid, -1, halfH, yMaxA, topN, xMin, xMax);
+        for (const lb of labelsA) {
+          parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+        }
+        const labelsB = computeLabelPlacements(specB.peaks, xScale, yMid, +1, halfH, yMaxB, topN, xMin, xMax);
+        for (const lb of labelsB) {
+          parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+        }
+        parts.push(`</g>`);
+      } else {
+        // ========== 单谱模式 ==========
+        const sideLabel = specA ? "A" : "B";
+        const yBottom = margin.top + plotH;
+        const usableH = plotH - 32;
+        const yMaxS = yMaxA;
+
+        for (const frac of [0, 0.25, 0.5, 0.75, 1.0]) {
+          const val = Number((yMaxS * frac).toFixed(1));
+          const py = yBottom - frac * usableH;
+          if (frac > 0) {
+            parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
+          }
+          parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.2"/>`);
+          parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#334155">${val}</text>`);
+        }
+
+        const titleText = `${singleSpec.title}${singleSpec.pepmass ? `  |  Precursor m/z ${singleSpec.pepmass.toFixed(4)}` : ""}${singleSpec.formula ? `  |  ${singleSpec.formula}` : ""}`;
+        parts.push(`<text x="${margin.left}" y="28" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(titleText)}</text>`);
+        parts.push(`<text x="${W - margin.right}" y="28" text-anchor="end" font-size="12" fill="#64748b">${singleSpec.format} · ${singleSpec.peaks.length} peaks</text>`);
+
+        parts.push(`<defs><clipPath id="plot-clip"><rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
+        parts.push(`<g clip-path="url(#plot-clip)">`);
+
+        const stemCol = specA ? palette.aMatch : palette.bMatch;
+        singleSpec.peaks.forEach((p, idx) => {
+          if (p.mz < xMin || p.mz > xMax) return;
+          const px = xScale(p.mz);
+          const py = yBottom - Math.min(1, p.rel / yMaxS) * usableH;
+          parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${stemCol}" stroke-width="1.7"/>`);
+          parts.push(`<line class="peak-hit" data-side="${sideLabel}" data-idx="${idx}" data-mstate="none" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+        });
+
+        if (showPrec && singleSpec.pepmass && singleSpec.pepmass >= xMin && singleSpec.pepmass <= xMax) {
+          const px = xScale(singleSpec.pepmass);
+          parts.push(`<polygon points="${px - 5},${margin.top + 1} ${px + 5},${margin.top + 1} ${px},${margin.top + 8}" fill="${stemCol}"/>`);
+        }
+
+        const labels = computeLabelPlacements(singleSpec.peaks, xScale, yBottom, -1, usableH, yMaxS, topN, xMin, xMax);
+        for (const lb of labels) {
+          parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+        }
+        parts.push(`</g>`);
+      }
+
+      parts.push(`<rect id="zoom-rect" x="0" y="${margin.top}" width="0" height="${plotH}" fill="rgba(37, 99, 235, 0.12)" stroke="#2563eb" stroke-dasharray="4,3" display="none"/>`);
+
+      svgEl.innerHTML = parts.join("\n");
+      bindPeakHoverEvents();
+      updateMetricsBar(isMirror, specA, specB, analysis, yMaxA, yMaxB);
+      renderAnalysisPanel(specA, specB, analysis);
+    }
+
+    function updateMetricsBar(isMirror, specA, specB, analysis, yMaxA, yMaxB) {
+      const box = document.getElementById("metrics-pills");
+      if (isMirror && analysis) {
+        const yNote = yMaxA === 100 && yMaxB === 100 ? "100%" : `A:${yMaxA}% / B:${yMaxB}%`;
+        box.innerHTML = `
+          <span class="pill">模式：<strong>上下镜像对照</strong></span>
+          <span class="pill">Cosine：<strong>${analysis.fwdCos.toFixed(4)}</strong></span>
+          <span class="pill">ModCos：<strong>${analysis.modCos.toFixed(4)}</strong></span>
+          <span class="pill">RevCos(A)：<strong>${analysis.revCosA.toFixed(4)}</strong></span>
+          <span class="pill">Entropy：<strong>${analysis.entropySim.toFixed(4)}</strong></span>
+          <span class="pill">Y 轴量程：<strong>${yNote}</strong></span>
+        `;
+      } else {
+        const s = specA || specB;
+        box.innerHTML = `
+          <span class="pill">模式：<strong>单张谱图 (${s.format})</strong></span>
+          <span class="pill">总峰数：<strong>${s.peaks.length}</strong></span>
+          ${s.pepmass ? `<span class="pill">Precursor m/z：<strong>${s.pepmass.toFixed(4)}</strong></span>` : ""}
+          <span class="pill">Y 轴量程：<strong>0–${yMaxA}%</strong></span>
+        `;
+      }
+    }
+
+    // ============ 6. 底部基本信息与峰匹配分析面板 ============
+    function renderMetaCard(spec, roleName, dotClass) {
+      if (!spec) {
+        return `<div class="meta-box" style="color:var(--muted); display:flex; align-items:center; justify-content:center; min-height:140px;">未选择 ${roleName}</div>`;
+      }
+      return `
+        <div class="meta-box">
+          <div class="meta-box-title"><span class="dot ${dotClass}"></span>${roleName} · ${escapeXml(spec.title)}</div>
+          <table class="meta-table">
+            <tr><th>格式 / ID</th><td>${spec.format}${spec.spectrumId ? ` · ${escapeXml(spec.spectrumId)}` : ""}</td></tr>
+            <tr><th>Precursor m/z</th><td>${spec.pepmass ? spec.pepmass.toFixed(4) : "—"} ${spec.adduct ? `(${escapeXml(spec.adduct)})` : ""} ${spec.charge ? `[${escapeXml(spec.charge)}]` : ""}</td></tr>
+            <tr><th>分子式 / 极性</th><td>${spec.formula ? escapeXml(spec.formula) : "—"} ${spec.ionMode ? `· ${escapeXml(spec.ionMode)}` : ""}</td></tr>
+            <tr><th>峰数 / 基峰</th><td>${spec.peaks.length} peaks · Base peak ${spec.basePeakMz ? spec.basePeakMz.toFixed(4) : "—"}</td></tr>
+            <tr><th>仪器 / 碰撞能量</th><td>${spec.instrument ? escapeXml(spec.instrument) : "—"} ${spec.ce ? `· ${escapeXml(spec.ce)}` : ""}</td></tr>
+            ${spec.inchikey ? `<tr><th>InChIKey</th><td>${escapeXml(spec.inchikey)}</td></tr>` : ""}
+            ${spec.smiles ? `<tr><th>SMILES</th><td>${escapeXml(spec.smiles)}</td></tr>` : ""}
+          </table>
+        </div>
+      `;
+    }
+
+    function renderAnalysisPanel(specA, specB, analysis) {
+      const ov = document.getElementById("analysis-body-overview");
+      const pk = document.getElementById("analysis-body-peaks");
+
+      if (!specA && !specB) {
+        ov.innerHTML = `<div style="color:var(--muted); font-size:13px;">选择谱图后此处将展示基本信息与峰匹配分析结果。</div>`;
+        pk.innerHTML = "";
+        return;
+      }
+
+      let scoreCardsHtml = "";
+      if (analysis) {
+        const dmzPpm = specA.pepmass && specB.pepmass && specB.pepmass > 0
+          ? (((specA.pepmass - specB.pepmass) / specB.pepmass) * 1e6).toFixed(1)
+          : null;
+        scoreCardsHtml = `
+          <div class="scores-grid">
+            <div class="score-card">
+              <div class="score-label">Cosine Similarity</div>
+              <div class="score-val">${analysis.fwdCos.toFixed(4)}</div>
+              <div class="score-sub">直接匹配 ${analysis.directCount} 峰</div>
+            </div>
+            <div class="score-card">
+              <div class="score-label">Modified Cosine</div>
+              <div class="score-val">${analysis.modCos.toFixed(4)}</div>
+              <div class="score-sub">总匹配 ${analysis.modCount} 峰（含偏移 ${analysis.modOnlyCount}）</div>
+            </div>
+            <div class="score-card">
+              <div class="score-label">Reverse Cosine (A / B)</div>
+              <div class="score-val">${analysis.revCosA.toFixed(3)} <span style="font-size:14px;color:var(--muted);">/ ${analysis.revCosB.toFixed(3)}</span></div>
+              <div class="score-sub">嵌合谱核心指标（过滤冗余峰）</div>
+            </div>
+            <div class="score-card">
+              <div class="score-label">Spectral Entropy Sim</div>
+              <div class="score-val">${analysis.entropySim.toFixed(4)}</div>
+              <div class="score-sub">信息熵相似度 (0–1)</div>
+            </div>
+            <div class="score-card">
+              <div class="score-label">峰强度解释率 (A / B)</div>
+              <div class="score-val">${analysis.covIntA.toFixed(1)}% <span style="font-size:14px;color:var(--muted);">/ ${analysis.covIntB.toFixed(1)}%</span></div>
+              <div class="score-sub">Jaccard 峰重叠率 ${(analysis.jaccard * 100).toFixed(1)}%</div>
+            </div>
+            <div class="score-card">
+              <div class="score-label">母离子质量差 Δm/z (A−B)</div>
+              <div class="score-val">${specA.pepmass && specB.pepmass ? `${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)}` : "—"}</div>
+              <div class="score-sub">${dmzPpm !== null ? `${dmzPpm} ppm` : "缺少母离子信息"}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      ov.innerHTML = `
+        ${scoreCardsHtml}
+        <div class="meta-compare-grid">
+          ${renderMetaCard(specA, "谱图 A（上方 / 主谱）", "dot-a")}
+          ${renderMetaCard(specB, "谱图 B（下方 / 对照）", "dot-b")}
+        </div>
+      `;
+
+      if (!analysis) {
+        pk.innerHTML = `<div style="color:var(--muted); font-size:13px;">当前为单谱模式；在右侧目录同时选择 A 和 B 后，此处将展示逐峰匹配明细表。</div>`;
+        return;
+      }
+
+      const rowsHtml = analysis.detailRows.map(r => {
+        const badgeCls = r.type === "Direct" ? "mb-direct" : r.type === "Modified" ? "mb-mod" : r.type === "Only A" ? "mb-a" : "mb-b";
+        return `
+          <tr>
+            <td><span class="match-badge ${badgeCls}">${r.type}</span></td>
+            <td>${r.mzA !== null ? r.mzA.toFixed(4) : "—"}</td>
+            <td>${r.relA !== null ? r.relA.toFixed(2) + "%" : "—"}</td>
+            <td>${r.mzB !== null ? r.mzB.toFixed(4) : "—"}</td>
+            <td>${r.relB !== null ? r.relB.toFixed(2) + "%" : "—"}</td>
+            <td>${r.errDa !== null ? (r.errDa >= 0 ? "+" : "") + r.errDa.toFixed(4) : "—"}</td>
+          </tr>
+        `;
+      }).join("");
+
+      pk.innerHTML = `
+        <div class="peak-table-wrap">
+          <table class="peak-table">
+            <thead>
+              <tr>
+                <th>匹配类型</th>
+                <th>A m/z</th>
+                <th>A 相对强度</th>
+                <th>B m/z</th>
+                <th>B 相对强度</th>
+                <th>质量误差 (Da)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ============ 7. 悬停提示与拖拽框选缩放 ============
+    function bindPeakHoverEvents() {
+      svgEl.querySelectorAll(".peak-hit").forEach(el => {
+        el.addEventListener("mouseenter", () => {
+          const side = el.getAttribute("data-side");
+          const idx = parseInt(el.getAttribute("data-idx"), 10);
+          const mstate = el.getAttribute("data-mstate");
+          const spec = side === "A" ? getSelectedA() : getSelectedB();
+          const p = spec.peaks[idx];
+          const tag = state.analysis
+            ? (mstate === "direct" ? " · ✅ 直接匹配" : mstate === "mod" ? " · 🟠 修饰偏移匹配" : " · 未匹配")
+            : "";
+          tooltipEl.innerHTML = `
+            <div><strong>谱图 ${side}</strong>${tag}</div>
+            <div>m/z: <strong>${p.mz.toFixed(4)}</strong></div>
+            <div>相对强度: <strong>${p.rel.toFixed(2)}%</strong></div>
+            <div>原始强度: ${p.raw}</div>
+          `;
+          tooltipEl.style.display = "block";
+        });
+        el.addEventListener("mousemove", e => {
+          tooltipEl.style.left = `${e.clientX + 14}px`;
+          tooltipEl.style.top = `${e.clientY - 12}px`;
+        });
+        el.addEventListener("mouseleave", () => {
+          tooltipEl.style.display = "none";
+        });
+      });
+    }
+
+    function clientXToSvgX(clientX) {
+      const rect = svgEl.getBoundingClientRect();
+      const vb = svgEl.viewBox.baseVal;
+      return ((clientX - rect.left) / rect.width) * vb.width;
+    }
+
+    svgEl.addEventListener("mousedown", e => {
+      if (!state.renderedBounds) return;
+      const sx = clientXToSvgX(e.clientX);
+      const { left, right } = state.renderedBounds;
+      if (sx >= left && sx <= right) state.dragStartX = sx;
+    });
+
+    window.addEventListener("mousemove", e => {
+      if (state.dragStartX === null || !state.renderedBounds) return;
+      const { left, right } = state.renderedBounds;
+      const curX = Math.max(left, Math.min(right, clientXToSvgX(e.clientX)));
+      const zr = document.getElementById("zoom-rect");
+      if (!zr) return;
+      zr.setAttribute("x", Math.min(state.dragStartX, curX).toFixed(1));
+      zr.setAttribute("width", Math.abs(curX - state.dragStartX).toFixed(1));
+      zr.setAttribute("display", "block");
+    });
+
+    window.addEventListener("mouseup", e => {
+      if (state.dragStartX === null || !state.renderedBounds) return;
+      const { left, right, xMin, xMax } = state.renderedBounds;
+      const endX = Math.max(left, Math.min(right, clientXToSvgX(e.clientX)));
+      const dx = Math.abs(endX - state.dragStartX);
+      const zr = document.getElementById("zoom-rect");
+      if (zr) zr.setAttribute("display", "none");
+
+      if (dx > 12) {
+        const x1 = Math.min(state.dragStartX, endX);
+        const x2 = Math.max(state.dragStartX, endX);
+        const mz1 = xMin + ((x1 - left) / (right - left)) * (xMax - xMin);
+        const mz2 = xMin + ((x2 - left) / (right - left)) * (xMax - xMin);
+        if (mz2 - mz1 > 0.3) {
+          state.zoomRange = [Number(mz1.toFixed(2)), Number(mz2.toFixed(2))];
+          renderSpectrum();
+        }
+      }
+      state.dragStartX = null;
+    });
+
+    svgEl.addEventListener("dblclick", () => {
+      state.zoomRange = null;
+      renderSpectrum();
+    });
+
+    // ============ 8. 复制 / 下载与文件导入绑定 ============
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function getCleanSvgString() {
+      const clone = svgEl.cloneNode(true);
+      clone.querySelectorAll(".peak-hit").forEach(el => el.remove());
+      const zr = clone.getElementById("zoom-rect");
+      if (zr) zr.remove();
+      return new XMLSerializer().serializeToString(clone);
+    }
+
+    function svgToPngBlob(scale = 3) {
+      return new Promise((resolve, reject) => {
+        const svgStr = getCleanSvgString();
+        const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.onload = () => {
+          const vb = svgEl.viewBox.baseVal;
+          const canvas = document.createElement("canvas");
+          canvas.width = vb.width * scale;
+          canvas.height = vb.height * scale;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          canvas.toBlob(blob => {
+            if (blob) resolve({ blob, dataUrl: canvas.toDataURL("image/png") });
+            else reject(new Error("Canvas toBlob failed"));
+          }, "image/png");
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    document.getElementById("btn-copy-png").addEventListener("click", async () => {
+      try {
+        const { blob } = await svgToPngBlob(3);
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          showToast("已将高清 PNG 谱图复制到剪贴板，可直接 Ctrl+V 粘贴！");
+        } else {
+          throw new Error("ClipboardItem unavailable");
+        }
+      } catch {
+        try {
+          const { dataUrl } = await svgToPngBlob(2);
+          document.getElementById("png-fallback-img").src = dataUrl;
+          document.getElementById("png-fallback-box").style.display = "block";
+          showToast("当前协议限制剪贴板写入，已在下方生成 PNG 图像供右键复制！");
+        } catch {
+          showToast("生成 PNG 失败，请改用“下载高清 PNG”");
+        }
+      }
+    });
+
+    document.getElementById("btn-copy-svg").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(getCleanSvgString());
+        showToast("已复制 SVG 矢量代码到剪贴板！");
+      } catch {
+        showToast("复制 SVG 失败，请使用“下载 SVG”");
+      }
+    });
+
+    document.getElementById("btn-dl-png").addEventListener("click", async () => {
+      const { dataUrl } = await svgToPngBlob(3);
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = "ms_spectrum.png";
+      a.click();
+      showToast("已下载 3x 高清 PNG");
+    });
+
+    document.getElementById("btn-dl-svg").addEventListener("click", () => {
+      const blob = new Blob([getCleanSvgString()], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ms_spectrum.svg";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已下载 SVG 矢量图");
+    });
+
+    // 控件事件
+    document.getElementById("input-raw").addEventListener("input", onInputParsed);
+    document.getElementById("catalog-search").addEventListener("input", renderCatalog);
+
+    ["opt-theme", "opt-tol", "opt-topn", "opt-xmin", "opt-xmax", "opt-autoy", "opt-prec"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        if (id === "opt-xmin" || id === "opt-xmax") state.zoomRange = null;
+        renderSpectrum();
+      });
+    });
+
+    document.getElementById("btn-reset-zoom").addEventListener("click", () => {
+      state.zoomRange = null;
+      document.getElementById("opt-xmin").value = "";
+      document.getElementById("opt-xmax").value = "";
+      renderSpectrum();
+    });
+
+    document.getElementById("btn-clear-input").addEventListener("click", () => {
+      document.getElementById("input-raw").value = "";
+      onInputParsed();
+    });
+
+    document.getElementById("btn-clear-b").addEventListener("click", () => {
+      state.selectedBId = null;
+      state.zoomRange = null;
+      renderCatalog();
+      renderSpectrum();
+    });
+
+    document.getElementById("btn-swap-ab").addEventListener("click", () => {
+      const tmp = state.selectedAId;
+      state.selectedAId = state.selectedBId;
+      state.selectedBId = tmp;
+      if (!state.selectedAId && state.selectedBId) {
+        state.selectedAId = state.selectedBId;
+        state.selectedBId = null;
+      }
+      state.zoomRange = null;
+      renderCatalog();
+      renderSpectrum();
+    });
+
+    document.getElementById("btn-demo-single").addEventListener("click", () => {
+      document.getElementById("input-raw").value = DEMO_SINGLE_MGF;
+      onInputParsed();
+    });
+
+    document.getElementById("btn-demo-batch").addEventListener("click", () => {
+      document.getElementById("input-raw").value = DEMO_BATCH_TEXT;
+      onInputParsed();
+    });
+
+    // 标签页切换
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.getAttribute("data-tab");
+        state.activeTab = tab;
+        document.getElementById("analysis-body-overview").style.display = tab === "overview" ? "block" : "none";
+        document.getElementById("analysis-body-peaks").style.display = tab === "peaks" ? "block" : "none";
+      });
+    });
+
+    // 文件导入与拖拽支持
+    async function loadFiles(fileList) {
+      const texts = [];
+      for (const file of fileList) {
+        texts.push(await file.text());
+      }
+      if (texts.length) {
+        document.getElementById("input-raw").value = texts.join("\n\n");
+        onInputParsed();
+        showToast(`已导入 ${fileList.length} 个文件，识别到 ${state.catalog.length} 张谱图`);
+      }
+    }
+
+    document.getElementById("file-input").addEventListener("change", e => {
+      if (e.target.files.length) loadFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    const dropZone = document.getElementById("drop-zone");
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        loadFiles(e.dataTransfer.files);
+      }
+    });
+
+    // 初始载入 MGF+MSP 混排多谱示例
+    document.getElementById("input-raw").value = DEMO_BATCH_TEXT;
+    onInputParsed();
+  </script>
+</body>
+</html>
