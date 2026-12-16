@@ -291,13 +291,101 @@
     /* 中部绘图区工具栏 */
     .toolbar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 10px;
       padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 10px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .custom-color-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .color-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-ctrl input[type="color"] {
+      width: 26px;
+      height: 26px;
+      padding: 1px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .color-text {
+      width: 132px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #0f172a;
+      background: #fff;
+    }
+    .color-text.invalid {
+      border-color: var(--accent-red);
+      background: #fff5f5;
+    }
+
+    .spectrum-bar-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+
+    .spectrum-strip {
+      width: 120px;
+      height: 14px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      cursor: crosshair;
+      background: linear-gradient(
+        to right,
+        #610099 0%,
+        #0000ff 18%,
+        #00c8ff 30%,
+        #00ff00 45%,
+        #d4ff00 58%,
+        #ff7700 72%,
+        #ff0000 88%,
+        #800000 100%
+      );
+    }
+
+    .chem-formula {
+      font-family: "Times New Roman", Times, serif;
+      font-weight: 700;
+      font-size: 1.08em;
+      letter-spacing: 0.25px;
+      color: #0f172a;
+    }
+    .chem-formula sub {
+      font-size: 0.74em;
+      vertical-align: -0.22em;
+      line-height: 0;
     }
 
     .controls-group {
@@ -623,45 +711,73 @@
     <!-- 中部：谱图绘图与复制区 -->
     <section class="card">
       <div class="toolbar">
-        <div class="controls-group">
-          <label class="field">
-            配色
-            <select id="opt-theme">
-              <option value="classic">经典蓝红（上蓝 / 下红）</option>
-              <option value="match">匹配高亮（直接绿 / 修饰橙 / 未匹配灰）</option>
-              <option value="mono">出版黑白（黑 / 深灰）</option>
-            </select>
-          </label>
-          <label class="field">
-            容差 (Da)
-            <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
-          </label>
-          <label class="field">
-            Top-N 标注
-            <input type="number" id="opt-topn" value="8" min="0" max="25" />
-          </label>
-          <label class="field">
-            m/z 范围
-            <input type="number" id="opt-xmin" placeholder="自动" step="10" />
-            <span>~</span>
-            <input type="number" id="opt-xmax" placeholder="自动" step="10" />
-            <button class="btn btn-sm" id="btn-reset-zoom">重置缩放</button>
-          </label>
-          <label class="field" style="cursor:pointer;">
-            <input type="checkbox" id="opt-autoy" checked />
-            纵坐标自适应
-          </label>
-          <label class="field" style="cursor:pointer;">
-            <input type="checkbox" id="opt-prec" checked />
-            母离子标记 (▼)
-          </label>
+        <div class="toolbar-row">
+          <div class="controls-group">
+            <label class="field">
+              配色
+              <select id="opt-theme">
+                <option value="classic">经典蓝红（上蓝 / 下红）</option>
+                <option value="match">匹配高亮（直接绿 / 修饰橙 / 未匹配灰）</option>
+                <option value="mono">出版黑白（黑 / 深灰）</option>
+                <option value="custom">自定义配色（光谱/RGB/0x）</option>
+              </select>
+            </label>
+            <label class="field">
+              容差 (Da)
+              <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
+            </label>
+            <label class="field">
+              Top-N 标注
+              <input type="number" id="opt-topn" value="8" min="0" max="25" />
+            </label>
+            <label class="field">
+              m/z 范围
+              <input type="number" id="opt-xmin" placeholder="自动" step="10" />
+              <span>~</span>
+              <input type="number" id="opt-xmax" placeholder="自动" step="10" />
+              <button class="btn btn-sm" id="btn-reset-zoom">重置缩放</button>
+            </label>
+            <label class="field" style="cursor:pointer;">
+              <input type="checkbox" id="opt-autoy" checked />
+              纵坐标自适应
+            </label>
+            <label class="field" style="cursor:pointer;">
+              <input type="checkbox" id="opt-prec" checked />
+              母离子标记 (▼)
+            </label>
+          </div>
+
+          <div class="controls-group">
+            <button class="btn btn-primary" id="btn-copy-png">复制谱图 (PNG)</button>
+            <button class="btn" id="btn-copy-svg">复制 SVG</button>
+            <button class="btn btn-success" id="btn-dl-png">下载高清 PNG</button>
+            <button class="btn" id="btn-dl-svg">下载 SVG</button>
+          </div>
         </div>
 
-        <div class="controls-group">
-          <button class="btn btn-primary" id="btn-copy-png">复制谱图 (PNG)</button>
-          <button class="btn" id="btn-copy-svg">复制 SVG</button>
-          <button class="btn btn-success" id="btn-dl-png">下载高清 PNG</button>
-          <button class="btn" id="btn-dl-svg">下载 SVG</button>
+        <!-- 自定义配色条：支持 光谱波长(nm) / RGB / 0xFFFFFF / #FFFFFF -->
+        <div class="custom-color-bar" id="custom-color-bar">
+          <strong style="color:#0f172a;">自定义配色：</strong>
+          <label class="color-ctrl" title="支持 460nm、rgb(37,99,235)、0x2563EB、#2563eb">
+            <span>谱图 A</span>
+            <input type="color" id="col-a-picker" value="#2563eb" />
+            <input type="text" class="color-text" id="col-a-text" value="0x2563EB" placeholder="460nm / rgb / 0x..." />
+          </label>
+          <label class="color-ctrl" title="支持 640nm、rgb(220,38,38)、0xDC2626、#dc2626">
+            <span>谱图 B</span>
+            <input type="color" id="col-b-picker" value="#dc2626" />
+            <input type="text" class="color-text" id="col-b-text" value="640nm" placeholder="640nm / rgb / 0x..." />
+          </label>
+          <label class="color-ctrl" title="修饰偏移匹配峰或点缀色，支持 585nm / rgb / 0x...">
+            <span>修饰匹配色</span>
+            <input type="color" id="col-mod-picker" value="#d97706" />
+            <input type="text" class="color-text" id="col-mod-text" value="rgb(217,119,6)" placeholder="585nm / rgb / 0x..." />
+          </label>
+          <div class="spectrum-bar-wrap" title="点击光谱条快速提取对应波长 (380–750 nm) 到当前焦点色框">
+            <span>光谱吸管 (380–750nm):</span>
+            <div class="spectrum-strip" id="spectrum-strip"></div>
+            <span id="spectrum-hover-nm" style="min-width:48px; font-family:monospace;">—</span>
+          </div>
         </div>
       </div>
 
@@ -833,6 +949,108 @@ FORMULA=C9H13NO
 152.0706 0.650
 152.1069 1.000
 END IONS`;
+
+    // ============ 1.5 颜色解析器（光谱波长 nm / RGB / 0xFFFFFF / #FFFFFF）与化学分子式下标格式化 ============
+    function wavelengthToHex(nm) {
+      const w = Math.max(380, Math.min(780, Number(nm)));
+      let r = 0, g = 0, b = 0;
+      if (w >= 380 && w < 440) {
+        r = -(w - 440) / (440 - 380); g = 0; b = 1;
+      } else if (w >= 440 && w < 490) {
+        r = 0; g = (w - 440) / (490 - 440); b = 1;
+      } else if (w >= 490 && w < 510) {
+        r = 0; g = 1; b = -(w - 510) / (510 - 490);
+      } else if (w >= 510 && w < 580) {
+        r = (w - 510) / (580 - 510); g = 1; b = 0;
+      } else if (w >= 580 && w < 645) {
+        r = 1; g = -(w - 645) / (645 - 580); b = 0;
+      } else if (w >= 645 && w <= 780) {
+        r = 1; g = 0; b = 0;
+      }
+      let factor = 1.0;
+      if (w >= 380 && w < 420) factor = 0.3 + 0.7 * (w - 380) / (420 - 380);
+      else if (w >= 701 && w <= 780) factor = 0.3 + 0.7 * (780 - w) / (780 - 700);
+
+      const gamma = 0.80;
+      const toByte = c => c === 0 ? 0 : Math.max(0, Math.min(255, Math.round(255 * Math.pow(c * factor, gamma))));
+      const R = toByte(r), G = toByte(g), B = toByte(b);
+      return "#" + [R, G, B].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    function parseColorInput(raw) {
+      const s = (raw || "").trim();
+      if (!s) return null;
+
+      // 1) 光谱波长格式: "460nm", "532 nm", "nm:640", "光谱 532"
+      const nmMatch = s.match(/^(?:光谱\s*|λ\s*=?\s*|nm\s*:?\s*)?(\d{3}(?:\.\d+)?)\s*(?:nm)?$/i);
+      if (nmMatch && /nm|光谱|λ/i.test(s)) {
+        const val = parseFloat(nmMatch[1]);
+        if (val >= 380 && val <= 780) return wavelengthToHex(val);
+      }
+
+      // 2) 0xFFFFFF / #FFFFFF / 0xFFF / #FFF / 6位纯十六进制
+      const hexMatch = s.match(/^(?:0x|#)?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/);
+      if (hexMatch) {
+        let h = hexMatch[1];
+        if (h.length === 3) h = h.split("").map(c => c + c).join("");
+        return "#" + h.toLowerCase();
+      }
+
+      // 3) RGB 格式: "rgb(37, 99, 235)" 或 "37, 99, 235" 或 "37 99 235"
+      const rgbMatch = s.match(/^(?:rgb\s*\(\s*)?(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*\)?$/i);
+      if (rgbMatch) {
+        const nums = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(n => Math.max(0, Math.min(255, parseInt(n, 10))));
+        return "#" + nums.map(x => x.toString(16).padStart(2, "0")).join("");
+      }
+
+      return null;
+    }
+
+    function tokenizeFormula(formula) {
+      // 将元素字母后的数字识别为下标，例如 C22H23FN2O5S -> [{t:'C',sub:false},{t:'22',sub:true},...]
+      const f = (formula || "").trim();
+      if (!f) return [];
+      const tokens = [];
+      const re = /([A-Za-z\)\]]+)(\d+)|([A-Za-z0-9\+\-\(\)\[\]·\s]+)/g;
+      let m;
+      while ((m = re.exec(f)) !== null) {
+        if (m[1] && m[2]) {
+          tokens.push({ text: m[1], sub: false });
+          tokens.push({ text: m[2], sub: true });
+        } else if (m[3]) {
+          tokens.push({ text: m[3], sub: false });
+        }
+      }
+      return tokens;
+    }
+
+    function formatFormulaHtml(formula) {
+      const toks = tokenizeFormula(formula);
+      if (!toks.length) return "—";
+      return `<span class="chem-formula">${toks.map(tk =>
+        tk.sub ? `<sub>${escapeXml(tk.text)}</sub>` : escapeXml(tk.text)
+      ).join("")}</span>`;
+    }
+
+    function formatFormulaSvgTspans(formula, fontSize = 15, subSize = 10.8) {
+      const toks = tokenizeFormula(formula);
+      if (!toks.length) return "";
+      let out = `<tspan font-family="'Times New Roman', Times, serif" font-weight="700" font-size="${fontSize}">`;
+      let inSub = false;
+      for (const tk of toks) {
+        if (tk.sub && !inSub) {
+          out += `<tspan dy="3.3" font-size="${subSize}">`;
+          inSub = true;
+        } else if (!tk.sub && inSub) {
+          out += `</tspan><tspan dy="-3.3" font-size="${fontSize}">`;
+          inSub = false;
+        }
+        out += escapeXml(tk.text);
+      }
+      if (inSub) out += `</tspan><tspan dy="-3.3" font-size="${fontSize}"> </tspan>`;
+      out += `</tspan>`;
+      return out;
+    }
 
     // ============ 2. 统一质谱解析器：支持多条 MGF + 多条 MSP + 纯峰表 ============
     function finalizeParsedRecord(meta, rawPeaks, formatTag, index) {
@@ -1180,7 +1398,9 @@ END IONS`;
       analysis: null,
       zoomRange: null,
       dragStartX: null,
-      renderedBounds: null
+      renderedBounds: null,
+      customColors: { a: "#2563eb", b: "#dc2626", mod: "#d97706" },
+      activeColorTarget: "a"
     };
 
     function getSelectedA() {
@@ -1261,7 +1481,7 @@ END IONS`;
                   <span class="fmt-tag ${fmtCls}">${s.format}</span>
                   <span>${s.pepmass ? `m/z ${s.pepmass.toFixed(4)}` : "无母离子"}</span>
                   <span>${s.peaks.length} peaks</span>
-                  ${s.formula ? `<span>${escapeXml(s.formula)}</span>` : ""}
+                  ${s.formula ? `<span>${formatFormulaHtml(s.formula)}</span>` : ""}
                 </div>
               </div>
               <div class="spec-actions">
@@ -1338,7 +1558,7 @@ END IONS`;
         .replace(/"/g, "&quot;");
     }
 
-    function computeLabelPlacements(peaks, xScale, yZero, yDir, plotH, yMax, topN, minX, maxX) {
+    function computeLabelPlacements(peaks, xScale, yZero, yDir, plotH, yMax, topN, minX, maxX, plotLeft = 0, plotRight = 980) {
       if (topN <= 0) return [];
       const visiblePeaks = peaks.filter(p => p.mz >= minX && p.mz <= maxX);
       const minShowRel = yMax * 0.02;
@@ -1355,6 +1575,8 @@ END IONS`;
         tipY: yZero + yDir * Math.min(1, p.rel / yMax) * plotH
       }));
 
+      const clampX = x => Math.max(plotLeft + 25, Math.min(plotRight - 25, x));
+
       for (const p of inView) {
         const cx = xScale(p.mz);
         const tipY = yZero + yDir * Math.min(1, p.rel / yMax) * plotH;
@@ -1364,7 +1586,7 @@ END IONS`;
         let chosenX = null;
 
         for (const dx of offsets) {
-          const candX = cx + dx;
+          const candX = clampX(cx + dx);
           const overlapsLabel = placed.some(
             q => Math.abs(q.x - candX) < labelW && Math.abs(q.y - ly) < labelH
           );
@@ -1383,10 +1605,11 @@ END IONS`;
         }
 
         if (chosenX === null) {
+          const fallbackX = clampX(cx);
           const overlapsLabel = placed.some(
-            q => Math.abs(q.x - cx) < labelW && Math.abs(q.y - ly) < labelH
+            q => Math.abs(q.x - fallbackX) < labelW && Math.abs(q.y - ly) < labelH
           );
-          if (!overlapsLabel) chosenX = cx;
+          if (!overlapsLabel) chosenX = fallbackX;
         }
 
         if (chosenX !== null) {
@@ -1480,7 +1703,12 @@ END IONS`;
       const palette = {
         classic: { a: "#2563eb", aMatch: "#2563eb", aMod: "#2563eb", b: "#dc2626", bMatch: "#dc2626", bMod: "#dc2626", axis: "#1e293b" },
         match:   { a: "#94a3b8", aMatch: "#059669", aMod: "#d97706", b: "#94a3b8", bMatch: "#059669", bMod: "#d97706", axis: "#1e293b" },
-        mono:    { a: "#111827", aMatch: "#111827", aMod: "#111827", b: "#4b5563", bMatch: "#4b5563", bMod: "#4b5563", axis: "#111827" }
+        mono:    { a: "#111827", aMatch: "#111827", aMod: "#111827", b: "#4b5563", bMatch: "#4b5563", bMod: "#4b5563", axis: "#111827" },
+        custom:  {
+          a: state.customColors.a, aMatch: state.customColors.a, aMod: state.customColors.mod,
+          b: state.customColors.b, bMatch: state.customColors.b, bMod: state.customColors.mod,
+          axis: "#1e293b"
+        }
       }[theme];
 
       const parts = [];
@@ -1526,10 +1754,12 @@ END IONS`;
 
         const titleA = `${specA.title}${specA.pepmass ? ` (m/z ${specA.pepmass.toFixed(4)})` : ""}`;
         const titleB = `${specB.title}${specB.pepmass ? ` (m/z ${specB.pepmass.toFixed(4)})` : ""}`;
-        parts.push(`<rect x="${margin.left}" y="11" width="10" height="10" rx="2" fill="${palette.aMatch}"/>`);
-        parts.push(`<text x="${margin.left + 15}" y="20" font-size="12" font-weight="600" fill="#0f172a">Top (A): ${escapeXml(titleA)}</text>`);
-        parts.push(`<rect x="${margin.left}" y="30" width="10" height="10" rx="2" fill="${palette.bMatch}"/>`);
-        parts.push(`<text x="${margin.left + 15}" y="39" font-size="12" font-weight="600" fill="#0f172a">Bottom (B): ${escapeXml(titleB)}</text>`);
+        const fA = specA.formula ? `  ·  Formula: ${formatFormulaSvgTspans(specA.formula, 14.5, 10.5)}` : "";
+        const fB = specB.formula ? `  ·  Formula: ${formatFormulaSvgTspans(specB.formula, 14.5, 10.5)}` : "";
+        parts.push(`<rect x="${margin.left}" y="11" width="11" height="11" rx="2" fill="${palette.aMatch}"/>`);
+        parts.push(`<text x="${margin.left + 16}" y="21" font-size="12.5" font-weight="600" fill="#0f172a">Top (A): ${escapeXml(titleA)}${fA}</text>`);
+        parts.push(`<rect x="${margin.left}" y="31" width="11" height="11" rx="2" fill="${palette.bMatch}"/>`);
+        parts.push(`<text x="${margin.left + 16}" y="41" font-size="12.5" font-weight="600" fill="#0f172a">Bottom (B): ${escapeXml(titleB)}${fB}</text>`);
 
         if (analysis) {
           parts.push(`<text x="${W - margin.right}" y="20" text-anchor="end" font-size="11.5" font-weight="600" fill="#334155">Cos: ${analysis.fwdCos.toFixed(3)}  |  ModCos: ${analysis.modCos.toFixed(3)}  |  RevCos(A): ${analysis.revCosA.toFixed(3)}</text>`);
@@ -1573,11 +1803,11 @@ END IONS`;
           }
         }
 
-        const labelsA = computeLabelPlacements(specA.peaks, xScale, yMid, -1, halfH, yMaxA, topN, xMin, xMax);
+        const labelsA = computeLabelPlacements(specA.peaks, xScale, yMid, -1, halfH, yMaxA, topN, xMin, xMax, margin.left, W - margin.right);
         for (const lb of labelsA) {
           parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
         }
-        const labelsB = computeLabelPlacements(specB.peaks, xScale, yMid, +1, halfH, yMaxB, topN, xMin, xMax);
+        const labelsB = computeLabelPlacements(specB.peaks, xScale, yMid, +1, halfH, yMaxB, topN, xMin, xMax, margin.left, W - margin.right);
         for (const lb of labelsB) {
           parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
         }
@@ -1599,9 +1829,10 @@ END IONS`;
           parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#334155">${val}</text>`);
         }
 
-        const titleText = `${singleSpec.title}${singleSpec.pepmass ? `  |  Precursor m/z ${singleSpec.pepmass.toFixed(4)}` : ""}${singleSpec.formula ? `  |  ${singleSpec.formula}` : ""}`;
-        parts.push(`<text x="${margin.left}" y="28" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(titleText)}</text>`);
-        parts.push(`<text x="${W - margin.right}" y="28" text-anchor="end" font-size="12" fill="#64748b">${singleSpec.format} · ${singleSpec.peaks.length} peaks</text>`);
+        const titleText = `${singleSpec.title}${singleSpec.pepmass ? `  |  Precursor m/z ${singleSpec.pepmass.toFixed(4)}` : ""}`;
+        const fSingle = singleSpec.formula ? `  |  Formula: ${formatFormulaSvgTspans(singleSpec.formula, 16, 11.5)}` : "";
+        parts.push(`<text x="${margin.left}" y="29" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(titleText)}${fSingle}</text>`);
+        parts.push(`<text x="${W - margin.right}" y="29" text-anchor="end" font-size="12" fill="#64748b">${singleSpec.format} · ${singleSpec.peaks.length} peaks</text>`);
 
         parts.push(`<defs><clipPath id="plot-clip"><rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
         parts.push(`<g clip-path="url(#plot-clip)">`);
@@ -1620,7 +1851,7 @@ END IONS`;
           parts.push(`<polygon points="${px - 5},${margin.top + 1} ${px + 5},${margin.top + 1} ${px},${margin.top + 8}" fill="${stemCol}"/>`);
         }
 
-        const labels = computeLabelPlacements(singleSpec.peaks, xScale, yBottom, -1, usableH, yMaxS, topN, xMin, xMax);
+        const labels = computeLabelPlacements(singleSpec.peaks, xScale, yBottom, -1, usableH, yMaxS, topN, xMin, xMax, margin.left, W - margin.right);
         for (const lb of labels) {
           parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#1e293b" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
         }
@@ -1669,7 +1900,7 @@ END IONS`;
           <table class="meta-table">
             <tr><th>格式 / ID</th><td>${spec.format}${spec.spectrumId ? ` · ${escapeXml(spec.spectrumId)}` : ""}</td></tr>
             <tr><th>Precursor m/z</th><td>${spec.pepmass ? spec.pepmass.toFixed(4) : "—"} ${spec.adduct ? `(${escapeXml(spec.adduct)})` : ""} ${spec.charge ? `[${escapeXml(spec.charge)}]` : ""}</td></tr>
-            <tr><th>分子式 / 极性</th><td>${spec.formula ? escapeXml(spec.formula) : "—"} ${spec.ionMode ? `· ${escapeXml(spec.ionMode)}` : ""}</td></tr>
+            <tr><th>分子式 / 极性</th><td>${spec.formula ? formatFormulaHtml(spec.formula) : "—"} ${spec.ionMode ? `· ${escapeXml(spec.ionMode)}` : ""}</td></tr>
             <tr><th>峰数 / 基峰</th><td>${spec.peaks.length} peaks · Base peak ${spec.basePeakMz ? spec.basePeakMz.toFixed(4) : "—"}</td></tr>
             <tr><th>仪器 / 碰撞能量</th><td>${spec.instrument ? escapeXml(spec.instrument) : "—"} ${spec.ce ? `· ${escapeXml(spec.ce)}` : ""}</td></tr>
             ${spec.inchikey ? `<tr><th>InChIKey</th><td>${escapeXml(spec.inchikey)}</td></tr>` : ""}
@@ -2042,6 +2273,60 @@ END IONS`;
       if (e.dataTransfer.files && e.dataTransfer.files.length) {
         loadFiles(e.dataTransfer.files);
       }
+    });
+
+    // 自定义配色控制绑定（支持 光谱波长nm / rgb(r,g,b) / 0xFFFFFF / #FFFFFF）
+    function syncCustomColor(role, hex) {
+      state.customColors[role] = hex;
+      document.getElementById(`col-${role}-picker`).value = hex;
+      document.getElementById("opt-theme").value = "custom";
+      renderSpectrum();
+    }
+
+    ["a", "b", "mod"].forEach(role => {
+      const picker = document.getElementById(`col-${role}-picker`);
+      const txt = document.getElementById(`col-${role}-text`);
+      txt.addEventListener("focus", () => { state.activeColorTarget = role; });
+      picker.addEventListener("input", () => {
+        state.activeColorTarget = role;
+        txt.value = "0x" + picker.value.slice(1).toUpperCase();
+        txt.classList.remove("invalid");
+        syncCustomColor(role, picker.value);
+      });
+      txt.addEventListener("input", () => {
+        state.activeColorTarget = role;
+        const parsed = parseColorInput(txt.value);
+        if (parsed) {
+          txt.classList.remove("invalid");
+          syncCustomColor(role, parsed);
+        } else {
+          txt.classList.add("invalid");
+        }
+      });
+    });
+
+    const specStrip = document.getElementById("spectrum-strip");
+    const specHoverNm = document.getElementById("spectrum-hover-nm");
+    specStrip.addEventListener("mousemove", e => {
+      const r = specStrip.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const nm = Math.round(380 + ratio * (750 - 380));
+      specHoverNm.textContent = `${nm}nm`;
+    });
+    specStrip.addEventListener("mouseleave", () => {
+      specHoverNm.textContent = "—";
+    });
+    specStrip.addEventListener("click", e => {
+      const r = specStrip.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const nm = Math.round(380 + ratio * (750 - 380));
+      const hex = wavelengthToHex(nm);
+      const role = state.activeColorTarget || "a";
+      const txt = document.getElementById(`col-${role}-text`);
+      txt.value = `${nm}nm`;
+      txt.classList.remove("invalid");
+      syncCustomColor(role, hex);
+      showToast(`已将 ${nm}nm (${hex}) 应用到 ${role === "a" ? "谱图 A" : role === "b" ? "谱图 B" : "修饰匹配色"}`);
     });
 
     // 初始载入 MGF+MSP 混排多谱示例
