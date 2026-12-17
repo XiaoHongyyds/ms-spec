@@ -108,8 +108,11 @@ window.MSSpec.findFragmentFormulas = function (targetMz, opts = {}) {
   const mH = MONO_MASS.H;
   const hits = [];
   const cur = {};
+  let visited = 0;
+  const MAX_VISITED = 20000; // 安全上限：无母体分子式大质量碎片时防止阻塞浏览器主线程
 
   function dfs(idx, massSoFar) {
+    if (++visited > MAX_VISITED) return;
     if (massSoFar > targetNeutralMass + tolDa) return;
 
     if (idx === heavyElems.length) {
@@ -126,7 +129,6 @@ window.MSSpec.findFragmentFormulas = function (targetMz, opts = {}) {
       if (Object.keys(full).length === 0) return;
 
       const dbe = calcDBE(full);
-      // 过滤物理不合理的高负不饱和度组合
       if (dbe < -0.5) return;
 
       const fStr = countsToFormulaStr(full);
@@ -143,14 +145,18 @@ window.MSSpec.findFragmentFormulas = function (targetMz, opts = {}) {
       if (c > 0) cur[el] = c;
       else delete cur[el];
       dfs(idx + 1, massSoFar + c * mEl);
-      if (hits.length > 150) break;
+      if (hits.length > 150 || visited > MAX_VISITED) break;
     }
     delete cur[el];
   }
 
   dfs(0, 0.0);
 
-  // 排序策略：优先质量误差小，其次优先常见偶电子离子 (DBE 为整数+0.5 时在 +1 阳离子中对应偶电子离子)
-  hits.sort((a, b) => Math.abs(a.errDa) - Math.abs(b.errDa));
+  // 按质量误差绝对值升序排序（误差越小越靠前）；误差相近时优先非负 DBE
+  hits.sort((a, b) => {
+    const dErr = Math.abs(a.errDa) - Math.abs(b.errDa);
+    if (Math.abs(dErr) > 1e-6) return dErr;
+    return Math.abs(a.dbe) - Math.abs(b.dbe);
+  });
   return hits.slice(0, maxHits);
 };

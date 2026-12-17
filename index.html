@@ -90,6 +90,7 @@
               谱图交互画布与导出
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-measure-mode">📏 峰间测距</button>
               <button class="btn btn-sm" id="btn-delete-mode">✂ 删峰 (点按/框选区间)</button>
               <button class="btn btn-sm btn-primary" id="btn-copy-png">复制 PNG</button>
               <button class="btn btn-sm" id="btn-copy-svg">复制 SVG</button>
@@ -176,6 +177,7 @@
             <svg id="spectrum-svg" xmlns="http://www.w3.org/2000/svg" width="980" height="585" viewBox="0 0 980 585"></svg>
           </div>
 
+          <div class="measure-bar" id="measure-bar"></div>
           <div class="hidden-peaks-bar" id="hidden-peaks-bar"></div>
 
           <div class="png-fallback-box" id="png-fallback-box">

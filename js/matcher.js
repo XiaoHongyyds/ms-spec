@@ -117,7 +117,7 @@ window.MSSpec.analyzeSpectraPair = function (specA, specB, pa, pb, tol) {
   const unionCount = pa.length + pb.length - direct.pairs.length;
   const jaccard = unionCount > 0 ? direct.pairs.length / unionCount : 0;
 
-  // ---------- 计算细则拆解 (Why this score?) ----------
+  // ---------- 计算细则拆解 (分方法独立数据，供单击展开) ----------
   const topContributors = direct.pairs
     .slice()
     .sort((x, y) => y.prod - x.prod)
@@ -131,29 +131,33 @@ window.MSSpec.analyzeSpectraPair = function (specA, specB, pa, pb, tol) {
       sharePct: direct.dot > 0 ? (pr.prod / direct.dot) * 100 : 0
     }));
 
+  const modTopPairs = modPairs
+    .filter(p => p.type === "Modified")
+    .slice(0, 5)
+    .map(pr => ({
+      mzA: pa[pr.i].mz,
+      mzB: pb[pr.j].mz,
+      relA: pa[pr.i].rel,
+      relB: pb[pr.j].rel,
+      errDa: pr.err,
+      sharePct: modDot > 0 ? (pr.prod / modDot) * 100 : 0
+    }));
+
+  const topUnmatchedA = pa
+    .filter((_, idx) => !direct.usedA.has(idx))
+    .sort((x, y) => y.rel - x.rel)
+    .slice(0, 3);
+  const topUnmatchedB = pb
+    .filter((_, idx) => !direct.usedB.has(idx))
+    .sort((x, y) => y.rel - x.rel)
+    .slice(0, 3);
+
   const meanAbsErrDa = direct.pairs.length > 0
     ? direct.pairs.reduce((s, pr) => s + Math.abs(pr.err), 0) / direct.pairs.length
     : 0;
   const maxAbsErrDa = direct.pairs.length > 0
     ? Math.max(...direct.pairs.map(pr => Math.abs(pr.err)))
     : 0;
-  const top2Share = topContributors.slice(0, 2).reduce((s, c) => s + c.sharePct, 0);
-
-  const notes = [];
-  if (direct.pairs.length === 0) {
-    notes.push(`在容差 ±${tol} Da 下无直接重合峰，Direct Cosine 为 0。`);
-  } else {
-    notes.push(`直接匹配 ${direct.pairs.length} 对峰（平均质量误差 ${meanAbsErrDa.toFixed(4)} Da，最大 ${maxAbsErrDa.toFixed(4)} Da）。`);
-    if (topContributors.length >= 2) {
-      notes.push(`前 2 大高丰度峰（m/z ${formatMz(topContributors[0].mzA, specA.mzDecimals)} 与 ${formatMz(topContributors[1].mzA, specA.mzDecimals)}）贡献了 Cosine 分子点积的 ${top2Share.toFixed(1)}%。`);
-    }
-  }
-  if (modCos - fwdCos >= 0.05) {
-    notes.push(`Modified Cosine 比标准 Cosine 高 +${(modCos - fwdCos).toFixed(3)}，说明引入前体质量差 Δm/z=${precDiff.toFixed(4)} Da 后新增了 ${modPairs.filter(x => x.type === "Modified").length} 对结构类似物迁移峰。`);
-  }
-  if (revCosA - fwdCos >= 0.12) {
-    notes.push(`Reverse Cosine (${revCosA.toFixed(3)}) 显著高于 Cosine (${fwdCos.toFixed(3)})：A 中有 ${(100 - covIntA).toFixed(1)}% 的总碎片强度未匹配，典型对应嵌合谱（共隔离杂质）或高能量额外碎裂。`);
-  }
 
   // 生成逐峰明细表
   const detailRows = [];
@@ -196,9 +200,26 @@ window.MSSpec.analyzeSpectraPair = function (specA, specB, pa, pb, tol) {
     covIntB,
     jaccard,
     precDiff,
+    tol,
+    nA: pa.length,
+    nB: pb.length,
+    unionCount,
     breakdown: {
-      normA, normB, directDot: direct.dot, modDot,
-      meanAbsErrDa, maxAbsErrDa, topContributors, notes
+      normA,
+      normB,
+      matchedNormA: Math.sqrt(direct.sumSqA),
+      matchedNormB: Math.sqrt(direct.sumSqB),
+      directDot: direct.dot,
+      modDot,
+      sA,
+      sB,
+      sAB,
+      meanAbsErrDa,
+      maxAbsErrDa,
+      topContributors,
+      modTopPairs,
+      topUnmatchedA,
+      topUnmatchedB
     },
     detailRows
   };

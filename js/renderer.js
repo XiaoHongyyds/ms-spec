@@ -366,6 +366,63 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, pa, pb, options, st
     parts.push(`</g>`);
   }
 
+  // 峰间测距标尺叠加层（支持同谱或跨 A/B 两谱测量 Δm/z）
+  if (state.measureP1) {
+    const p1 = state.measureP1;
+    const p2 = state.measureP2;
+    const getPeakXY = pk => {
+      if (!pk) return null;
+      const px = xScale(pk.mz);
+      if (isMirror) {
+        const yMid = margin.top + plotH / 2;
+        const halfH = plotH / 2 - 32;
+        const yMaxSide = pk.side === "A" ? yMaxA : yMaxB;
+        const dir = pk.side === "A" ? -1 : 1;
+        return { x: px, y: yMid + dir * Math.min(1, pk.rel / yMaxSide) * halfH };
+      } else {
+        const yBottom = margin.top + plotH;
+        const usableH = plotH - 34;
+        return { x: px, y: yBottom - Math.min(1, pk.rel / yMaxA) * usableH };
+      }
+    };
+
+    const pt1 = getPeakXY(p1);
+    const pt2 = getPeakXY(p2);
+    parts.push(`<g clip-path="url(#plot-clip)">`);
+    if (pt1) {
+      parts.push(`<circle cx="${pt1.x.toFixed(2)}" cy="${pt1.y.toFixed(2)}" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>`);
+      if (!pt2) {
+        parts.push(`<text x="${pt1.x.toFixed(1)}" y="${(pt1.y - 10).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c3aed" paint-order="stroke" stroke="#ffffff" stroke-width="3.5">P1: ${formatMz(p1.mz, p1.decimals)}</text>`);
+      }
+    }
+    if (pt1 && pt2) {
+      const midX = (pt1.x + pt2.x) / 2;
+      const rulerY = isMirror
+        ? (p1.side === "A" && p2.side === "A"
+            ? Math.max(margin.top + 18, Math.min(pt1.y, pt2.y) - 18)
+            : p1.side === "B" && p2.side === "B"
+              ? Math.min(margin.top + plotH - 16, Math.max(pt1.y, pt2.y) + 20)
+              : margin.top + plotH / 2 - 22)
+        : Math.max(margin.top + 18, Math.min(pt1.y, pt2.y) - 18);
+
+      parts.push(`<circle cx="${pt2.x.toFixed(2)}" cy="${pt2.y.toFixed(2)}" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>`);
+      // 竖向引线连接峰顶与标尺横线
+      parts.push(`<line x1="${pt1.x.toFixed(2)}" y1="${pt1.y.toFixed(2)}" x2="${pt1.x.toFixed(2)}" y2="${rulerY.toFixed(2)}" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="3,2"/>`);
+      parts.push(`<line x1="${pt2.x.toFixed(2)}" y1="${pt2.y.toFixed(2)}" x2="${pt2.x.toFixed(2)}" y2="${rulerY.toFixed(2)}" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="3,2"/>`);
+      // 主测距横线与端点竖杠
+      parts.push(`<line x1="${pt1.x.toFixed(2)}" y1="${rulerY.toFixed(2)}" x2="${pt2.x.toFixed(2)}" y2="${rulerY.toFixed(2)}" stroke="#7c3aed" stroke-width="2"/>`);
+      parts.push(`<line x1="${pt1.x.toFixed(2)}" y1="${(rulerY - 5).toFixed(2)}" x2="${pt1.x.toFixed(2)}" y2="${(rulerY + 5).toFixed(2)}" stroke="#7c3aed" stroke-width="2"/>`);
+      parts.push(`<line x1="${pt2.x.toFixed(2)}" y1="${(rulerY - 5).toFixed(2)}" x2="${pt2.x.toFixed(2)}" y2="${(rulerY + 5).toFixed(2)}" stroke="#7c3aed" stroke-width="2"/>`);
+
+      const dmz = Math.abs(p2.mz - p1.mz);
+      const dec = Math.max(p1.decimals || 4, p2.decimals || 4);
+      const labelTxt = `Δm/z = ${dmz.toFixed(dec)} Da`;
+      const clampedMidX = Math.max(margin.left + 70, Math.min(W - margin.right - 70, midX));
+      parts.push(`<text x="${clampedMidX.toFixed(1)}" y="${(rulerY - 7).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">${labelTxt}</text>`);
+    }
+    parts.push(`</g>`);
+  }
+
   parts.push(`<rect id="zoom-rect" x="0" y="${margin.top}" width="0" height="${plotH}" fill="rgba(29, 78, 216, 0.12)" stroke="#1d4ed8" stroke-dasharray="4,3" display="none"/>`);
   parts.push(`<rect id="delete-rect" x="0" y="${margin.top}" width="0" height="${plotH}" fill="rgba(220, 38, 38, 0.14)" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" display="none"/>`);
   svgEl.innerHTML = parts.join("\n");
