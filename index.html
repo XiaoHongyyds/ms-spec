@@ -3,171 +3,236 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS/MS 质谱可视化与匹配分析工作台</title>
+  <title>MS/MS 质谱可视化与匹配打分开发工作台</title>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <script defer src="js/config.js"></script>
   <script defer src="js/color-formula.js"></script>
+  <script defer src="js/formula-finder.js"></script>
   <script defer src="js/parser.js"></script>
   <script defer src="js/matcher.js"></script>
+  <script defer src="js/custom-scorer.js"></script>
   <script defer src="js/renderer.js"></script>
+  <script defer src="js/docking.js"></script>
   <script defer src="js/app.js"></script>
 </head>
 <body>
-  <div class="container">
+  <div class="app-shell">
+    <!-- 顶部仪器栏 -->
     <header>
       <div>
         <h1>
-          MS/MS 质谱图生成与匹配分析工作台
-          <span class="badge">v0.3 · MODULAR · MGF / MSP</span>
+          MS/MS 质谱图分析与打分开发工作台
+          <span class="badge">v0.5 · DOCKABLE WORKBENCH</span>
         </h1>
       </div>
       <div class="header-actions">
+        <button class="btn btn-analyze" id="btn-analyze-top">▶ 分析 / 刷新</button>
         <button class="btn" id="btn-demo-single">单谱示例</button>
-        <button class="btn" id="btn-demo-batch">多谱混排示例 (MGF + MSP)</button>
+        <button class="btn" id="btn-demo-batch">多谱混排示例</button>
         <label class="btn" style="cursor:pointer;">
-          导入 .mgf / .msp 文件
+          导入 .mgf / .msp
           <input type="file" id="file-input" accept=".mgf,.msp,.txt" multiple style="display:none;" />
         </label>
+        <button class="btn" id="btn-reset-layout" title="恢复默认三栏模块位置与大小">重置布局</button>
+        <a class="btn" href="docs.html" target="_blank">📖 使用说明与接口文档</a>
       </div>
     </header>
 
-    <!-- 顶部：左侧粘贴输入区 + 右侧谱图目录选择器 -->
-    <section class="workspace-top">
-      <div class="card drop-zone" id="drop-zone">
-        <div class="panel-head">
-          <div class="panel-title">质谱输入区（支持粘贴 1 张或多张 MGF / MSP，或拖拽文件到此）</div>
-          <button class="btn btn-sm" id="btn-clear-input">清空</button>
-        </div>
-        <textarea id="input-raw" placeholder="粘贴 1 张或多张完整质谱：&#10;• MGF 格式：BEGIN IONS ... END IONS&#10;• MSP 格式：Name: ... Num Peaks: ...&#10;• 或纯 m/z intensity 峰表&#10;&#10;系统会自动识别所有谱图并列在右侧目录中，供您挑选 1 张（单谱）或 2 张（上下镜像对照）。"></textarea>
-        <div class="parse-status">
-          <span id="parse-summary">等待输入...</span>
-          <span style="color:var(--muted);">提示：多张 MSP 请保留记录间空行或以 <code>Name:</code> 开头分隔</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="panel-head">
-          <div class="panel-title">谱图目录（选择 1 个画单谱，或选择 A + B 上下对照）</div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-xs" id="btn-swap-ab">交换 A/B</button>
-            <button class="btn btn-xs" id="btn-clear-b">仅看单谱 (取消 B)</button>
+    <!-- 16:9 可拖拽调宽/跨栏停靠的三栏主工作区 -->
+    <main class="workbench-grid">
+      <div class="dock-column" id="col-left">
+        <section class="card drop-zone" id="drop-zone" data-module-id="mod-input">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
+              质谱输入区 (MGF / MSP)
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-sm btn-primary" id="btn-analyze-bar">▶ 分析</button>
+              <button class="btn btn-sm" id="btn-clear-input">清空</button>
+            </div>
           </div>
-        </div>
-        <div class="catalog-controls">
-          <input type="text" class="catalog-search" id="catalog-search" placeholder="过滤名称、公式、Precursor m/z 或 ID..." />
-          <span id="catalog-count" style="font-size:12px; color:var(--muted); white-space:nowrap;">0 张谱</span>
-        </div>
-        <div class="catalog-list" id="catalog-list">
-          <div class="catalog-empty">暂无解析到的谱图</div>
-        </div>
-      </div>
-    </section>
+          <textarea class="spec-input" id="input-raw" placeholder="粘贴 1 张或多张质谱 (BEGIN IONS ... END IONS 或 Name: ... Num Peaks: ...)，或直接拖入 .mgf / .msp 文件..."></textarea>
+          <div class="parse-status">
+            <span id="parse-summary">等待输入...</span>
+          </div>
+        </section>
 
-    <!-- 中部：谱图绘图与复制区 -->
-    <section class="card">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <div class="controls-group">
-            <label class="field">
-              配色
-              <select id="opt-theme">
-                <option value="classic">经典蓝红（上蓝 / 下红）</option>
-                <option value="match">匹配高亮（直接绿 / 修饰橙 / 未匹配灰）</option>
-                <option value="mono">出版黑白（黑 / 深灰）</option>
-                <option value="custom">自定义配色（光谱/RGB/0x）</option>
-              </select>
-            </label>
-            <label class="field">
-              容差 (Da)
-              <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
-            </label>
-            <label class="field">
-              Top-N 标注
-              <input type="number" id="opt-topn" value="8" min="0" max="25" />
-            </label>
-            <label class="field">
-              m/z 范围
-              <input type="number" id="opt-xmin" placeholder="自动" step="10" />
-              <span>~</span>
-              <input type="number" id="opt-xmax" placeholder="自动" step="10" />
-              <button class="btn btn-sm" id="btn-reset-zoom">重置缩放</button>
-            </label>
-            <label class="field" style="cursor:pointer;">
-              <input type="checkbox" id="opt-autoy" checked />
-              纵坐标自适应
-            </label>
-            <label class="field" style="cursor:pointer;">
-              <input type="checkbox" id="opt-prec" checked />
-              母离子标记 (▼)
-            </label>
+        <section class="card" data-module-id="mod-catalog">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
+              谱图目录（选 1 或 2 张）
+            </div>
+            <div style="display:flex; gap:5px;">
+              <button class="btn btn-xs" id="btn-swap-ab">交换 A/B</button>
+              <button class="btn btn-xs" id="btn-clear-b">仅单谱</button>
+            </div>
+          </div>
+          <div class="catalog-controls">
+            <input type="text" class="catalog-search" id="catalog-search" placeholder="过滤名称、公式、m/z..." />
+            <span id="catalog-count" style="font-size:12px; color:var(--muted); white-space:nowrap;">0/0</span>
+          </div>
+          <div class="catalog-list" id="catalog-list">
+            <div class="catalog-empty">暂无解析到的谱图</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-splitter" id="splitter-lc" title="左右拖拽调整左栏宽度"></div>
+
+      <div class="dock-column" id="col-center">
+        <section class="card" data-module-id="mod-plot">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
+              谱图交互画布与导出
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-delete-mode">✂ 删峰 (点按/框选区间)</button>
+              <button class="btn btn-sm btn-primary" id="btn-copy-png">复制 PNG</button>
+              <button class="btn btn-sm" id="btn-copy-svg">复制 SVG</button>
+              <button class="btn btn-sm btn-success" id="btn-dl-png">下载 PNG</button>
+              <button class="btn btn-sm" id="btn-dl-svg">下载 SVG</button>
+            </div>
           </div>
 
-          <div class="controls-group">
-            <button class="btn btn-primary" id="btn-copy-png">复制谱图 (PNG)</button>
-            <button class="btn" id="btn-copy-svg">复制 SVG</button>
-            <button class="btn btn-success" id="btn-dl-png">下载高清 PNG</button>
-            <button class="btn" id="btn-dl-svg">下载 SVG</button>
+          <div class="toolbar">
+            <div class="toolbar-row">
+              <div class="controls-group">
+                <label class="field">
+                  配色
+                  <select id="opt-theme">
+                    <option value="classic">经典蓝红（上蓝/下红）</option>
+                    <option value="match">匹配高亮（绿/橙/灰）</option>
+                    <option value="mono">出版黑白</option>
+                    <option value="custom">自定义配色</option>
+                  </select>
+                </label>
+                <label class="field">
+                  容差(Da)
+                  <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
+                </label>
+                <label class="field">
+                  Top-N
+                  <input type="number" id="opt-topn" value="8" min="0" max="25" />
+                </label>
+                <label class="field">
+                  m/z
+                  <input type="number" id="opt-xmin" placeholder="自动" step="10" />
+                  <span>~</span>
+                  <input type="number" id="opt-xmax" placeholder="自动" step="10" />
+                  <button class="btn btn-sm" id="btn-reset-zoom">重置</button>
+                </label>
+                <label class="field" style="cursor:pointer;">
+                  <input type="checkbox" id="opt-autoy" checked />
+                  Y自适应
+                </label>
+                <label class="field" style="cursor:pointer;">
+                  <input type="checkbox" id="opt-prec" checked />
+                  母离子(▼)
+                </label>
+                <label class="field" style="cursor:pointer;" title="在谱图 Top-N 峰顶旁直接标注推算的最优候选分子式">
+                  <input type="checkbox" id="opt-peak-formula" />
+                  峰顶分子式
+                </label>
+              </div>
+            </div>
+
+            <div class="custom-color-bar" id="custom-color-bar">
+              <strong style="color:var(--text);">配色自定义：</strong>
+              <label class="color-ctrl" title="支持 460nm、rgb(37,99,235)、0x2563EB">
+                <span>A</span>
+                <input type="color" id="col-a-picker" value="#2563eb" />
+                <input type="text" class="color-text" id="col-a-text" value="0x2563EB" />
+              </label>
+              <label class="color-ctrl" title="支持 640nm、rgb(220,38,38)、0xDC2626">
+                <span>B</span>
+                <input type="color" id="col-b-picker" value="#dc2626" />
+                <input type="text" class="color-text" id="col-b-text" value="640nm" />
+              </label>
+              <label class="color-ctrl" title="修饰偏移匹配色">
+                <span>修饰</span>
+                <input type="color" id="col-mod-picker" value="#d97706" />
+                <input type="text" class="color-text" id="col-mod-text" value="rgb(217,119,6)" />
+              </label>
+              <div class="spectrum-bar-wrap" title="点击光谱条提取波长颜色到当前焦点的颜色框">
+                <span>光谱(380–750nm):</span>
+                <div class="spectrum-strip" id="spectrum-strip"></div>
+                <span id="spectrum-hover-nm" style="min-width:44px; font-family:var(--font-mono);">—</span>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="custom-color-bar" id="custom-color-bar">
-          <strong style="color:var(--text);">自定义配色：</strong>
-          <label class="color-ctrl" title="支持 460nm、rgb(37,99,235)、0x2563EB、#2563eb">
-            <span>谱图 A</span>
-            <input type="color" id="col-a-picker" value="#2563eb" />
-            <input type="text" class="color-text" id="col-a-text" value="0x2563EB" placeholder="460nm / rgb / 0x..." />
-          </label>
-          <label class="color-ctrl" title="支持 640nm、rgb(220,38,38)、0xDC2626、#dc2626">
-            <span>谱图 B</span>
-            <input type="color" id="col-b-picker" value="#dc2626" />
-            <input type="text" class="color-text" id="col-b-text" value="640nm" placeholder="640nm / rgb / 0x..." />
-          </label>
-          <label class="color-ctrl" title="修饰偏移匹配峰或点缀色，支持 585nm / rgb / 0x...">
-            <span>修饰匹配色</span>
-            <input type="color" id="col-mod-picker" value="#d97706" />
-            <input type="text" class="color-text" id="col-mod-text" value="rgb(217,119,6)" placeholder="585nm / rgb / 0x..." />
-          </label>
-          <div class="spectrum-bar-wrap" title="点击光谱条快速提取对应波长 (380–750 nm) 到当前焦点色框">
-            <span>光谱吸管 (380–750nm):</span>
-            <div class="spectrum-strip" id="spectrum-strip"></div>
-            <span id="spectrum-hover-nm" style="min-width:48px; font-family:var(--font-mono);">—</span>
+          <div class="metrics-bar">
+            <div class="metric-pills" id="metrics-pills"></div>
+            <div id="canvas-mode-hint" style="font-size:12.5px; color:var(--muted);">
+              拖拽框选放大 · 双击重置 · 悬停查看候选分子式
+            </div>
           </div>
-        </div>
+
+          <div class="canvas-stage" id="canvas-stage">
+            <svg id="spectrum-svg" xmlns="http://www.w3.org/2000/svg" width="980" height="585" viewBox="0 0 980 585"></svg>
+          </div>
+
+          <div class="hidden-peaks-bar" id="hidden-peaks-bar"></div>
+
+          <div class="png-fallback-box" id="png-fallback-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>已生成 PNG 预览（可右键 → “复制图像”）：</strong>
+              <button class="btn btn-sm" onclick="document.getElementById('png-fallback-box').style.display='none'">关闭</button>
+            </div>
+            <img id="png-fallback-img" alt="Rendered Spectrum PNG" />
+          </div>
+        </section>
       </div>
 
-      <div class="metrics-bar">
-        <div class="metric-pills" id="metrics-pills"></div>
-        <div style="font-size:12px; color:var(--muted);">
-          操作：<strong>拖拽框选</strong>可同步缩放横坐标并自适应纵坐标峰高，<strong>双击</strong>恢复全谱
-        </div>
-      </div>
+      <div class="col-splitter" id="splitter-cr" title="左右拖拽调整右栏宽度"></div>
 
-      <div class="canvas-stage" id="canvas-stage">
-        <svg id="spectrum-svg" xmlns="http://www.w3.org/2000/svg" width="980" height="565" viewBox="0 0 980 565"></svg>
-      </div>
+      <div class="dock-column" id="col-right">
+        <section class="card" id="analysis-panel" data-module-id="mod-analysis">
+          <div class="analysis-header">
+            <div class="panel-title">
+              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
+              解析细则与打分函数开发
+            </div>
+            <div class="analysis-tabs">
+              <button class="tab-btn active" data-tab="overview">总览与细则</button>
+              <button class="tab-btn" data-tab="peaks">逐峰明细</button>
+              <button class="tab-btn" data-tab="formulas">元素组成</button>
+              <button class="tab-btn" data-tab="custom">自定义打分</button>
+            </div>
+          </div>
 
-      <div class="png-fallback-box" id="png-fallback-box">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>已生成 PNG 预览（若浏览器限制剪贴板写入，可在图片上右键 → “复制图像”）：</strong>
-          <button class="btn btn-sm" onclick="document.getElementById('png-fallback-box').style.display='none'">关闭</button>
-        </div>
-        <img id="png-fallback-img" alt="Rendered Spectrum PNG" />
+          <div id="analysis-body-overview"></div>
+          <div id="analysis-body-peaks" style="display:none;"></div>
+          <div id="analysis-body-formulas" style="display:none;"></div>
+          <div id="analysis-body-custom" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+              <label class="field">
+                语言
+                <select id="custom-lang-select">
+                  <option value="python">Python (def score_pair)</option>
+                  <option value="cpp">C++ (double score_pair)</option>
+                  <option value="js">JavaScript (function score_pair)</option>
+                </select>
+              </label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <label class="field" style="font-size:12px; cursor:pointer;" title="开启后将向本地 runner.py (127.0.0.1:8767) 发送真实 Python / g++ 编译执行">
+                  <input type="checkbox" id="custom-use-native" />
+                  原生 runner.py
+                </label>
+                <button class="btn btn-xs" id="btn-reset-custom-code">重置模板</button>
+                <button class="btn btn-sm btn-primary" id="btn-run-custom">▶ 运行测试</button>
+              </div>
+            </div>
+            <textarea class="code-editor" id="custom-code-editor" spellcheck="false"></textarea>
+            <div class="custom-score-out" id="custom-score-out">点击“▶ 运行测试”即可在当前 A/B 有效峰上计算您的自定义打分，结果将同步显示在总览卡片中。详见右上角《📖 使用说明与接口文档》。</div>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <!-- 下方：基本信息与峰匹配分析面板 -->
-    <section class="card" id="analysis-panel">
-      <div class="analysis-header">
-        <div class="panel-title">谱图解析与峰匹配分析面板</div>
-        <div class="analysis-tabs">
-          <button class="tab-btn active" data-tab="overview">相似度与基本信息</button>
-          <button class="tab-btn" data-tab="peaks">逐峰匹配明细表</button>
-        </div>
-      </div>
-      <div id="analysis-body-overview"></div>
-      <div id="analysis-body-peaks" style="display:none;"></div>
-    </section>
+    </main>
   </div>
 
   <div class="tooltip" id="tooltip"></div>

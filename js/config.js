@@ -1,5 +1,5 @@
 /* ============================================================================
- * 用户可自由修改的默认配置与示例质谱库 (js/config.js)
+ * 用户默认配置、示例质谱库与自定义打分函数模板 (js/config.js)
  * ============================================================================ */
 window.MSSpec = window.MSSpec || {};
 
@@ -14,10 +14,11 @@ window.MSSpec.DEFAULT_SETTINGS = {
     b: "#dc2626",
     mod: "#d97706"
   },
-  pngExportScale: 3, // 下载/复制 PNG 的清晰度倍率 (3x)
+  pngExportScale: 3,
   svgWidth: 980,
-  svgHeightSingle: 395,
-  svgHeightMirror: 565
+  svgHeightSingle: 400,
+  svgHeightMirror: 585,
+  localRunnerUrl: "http://127.0.0.1:8767/eval"
 };
 
 window.MSSpec.PRESET_THEMES = {
@@ -36,6 +37,94 @@ window.MSSpec.PRESET_THEMES = {
     b: "#475569", bMatch: "#475569", bMod: "#475569",
     axis: "#0f172a"
   }
+};
+
+window.MSSpec.CUSTOM_SCORE_TEMPLATES = {
+  python: `# 输入:
+#   peaks_a, peaks_b: 列表，每个元素为字典 {"mz": float, "intensity": float} (已按 mz 升序，最高峰=100.0)
+#   prec_a, prec_b: 前体 m/z (可能为 None)
+#   tol: 质量容差 (Da)
+# 返回: float 相似度得分 (如 0.0 ~ 1.0)
+def score_pair(peaks_a, peaks_b, prec_a, prec_b, tol):
+    # 示例: 平方根加权 (Sqrt-weighted) Greedy Cosine
+    cands = []
+    for i, pa in enumerate(peaks_a):
+        for j, pb in enumerate(peaks_b):
+            if abs(pa["mz"] - pb["mz"]) <= tol:
+                wa = math.sqrt(pa["intensity"])
+                wb = math.sqrt(pb["intensity"])
+                cands.append((wa * wb, i, j))
+    cands.sort(reverse=True)
+    used_a = set()
+    used_b = set()
+    dot = 0.0
+    for prod, i, j in cands:
+        if i not in used_a and j not in used_b:
+            used_a.add(i)
+            used_b.add(j)
+            dot += prod
+    norm_a = math.sqrt(sum(p["intensity"] for p in peaks_a))
+    norm_b = math.sqrt(sum(p["intensity"] for p in peaks_b))
+    return dot / (norm_a * norm_b) if (norm_a > 0 and norm_b > 0) else 0.0`,
+
+  cpp: `// 输入:
+//   peaks_a, peaks_b: std::vector<Peak>，每个 Peak 含 .mz 与 .intensity (最高峰=100.0)
+//   prec_a, prec_b: 前体 m/z (无前体时为 -1.0)
+//   tol: 质量容差 (Da)
+// 返回: double 相似度得分
+double score_pair(const std::vector<Peak>& peaks_a, const std::vector<Peak>& peaks_b, double prec_a, double prec_b, double tol) {
+    // 示例: 平方根加权匹配得分 (仅统计 1-to-1 最近峰)
+    double dot = 0.0;
+    double sum_a = 0.0;
+    double sum_b = 0.0;
+    for (const auto& pa : peaks_a) sum_a += pa.intensity;
+    for (const auto& pb : peaks_b) sum_b += pb.intensity;
+
+    std::vector<bool> used_b(peaks_b.size(), false);
+    for (size_t i = 0; i < peaks_a.size(); ++i) {
+        int best_j = -1;
+        double best_err = tol + 1.0;
+        for (size_t j = 0; j < peaks_b.size(); ++j) {
+            if (used_b[j]) continue;
+            double err = std::fabs(peaks_a[i].mz - peaks_b[j].mz);
+            if (err <= tol && err < best_err) {
+                best_err = err;
+                best_j = (int)j;
+            }
+        }
+        if (best_j >= 0) {
+            used_b[best_j] = true;
+            dot += std::sqrt(peaks_a[i].intensity) * std::sqrt(peaks_b[best_j].intensity);
+        }
+    }
+    double denom = std::sqrt(sum_a) * std::sqrt(sum_b);
+    return denom > 0.0 ? dot / denom : 0.0;
+}`,
+
+  js: `// 输入:
+//   peaks_a, peaks_b: [{ mz, intensity }, ...] (最高峰=100.0，已过滤隐去峰)
+//   prec_a, prec_b: 前体 m/z (可能为 null)
+//   tol: 质量容差 (Da)
+function score_pair(peaks_a, peaks_b, prec_a, prec_b, tol) {
+  // 示例: Jaccard * sqrt(Cosine) 复合打分
+  const usedB = new Set();
+  let dot = 0, normA = 0, normB = 0, matched = 0;
+  for (const p of peaks_a) normA += p.intensity * p.intensity;
+  for (const p of peaks_b) normB += p.intensity * p.intensity;
+  for (const pa of peaks_a) {
+    let bestJ = -1, bestProd = -1;
+    for (let j = 0; j < peaks_b.length; j++) {
+      if (!usedB.has(j) && Math.abs(pa.mz - peaks_b[j].mz) <= tol) {
+        const prod = pa.intensity * peaks_b[j].intensity;
+        if (prod > bestProd) { bestProd = prod; bestJ = j; }
+      }
+    }
+    if (bestJ >= 0) { usedB.add(bestJ); dot += bestProd; matched++; }
+  }
+  const cos = (normA > 0 && normB > 0) ? dot / (Math.sqrt(normA) * Math.sqrt(normB)) : 0;
+  const jaccard = matched / (peaks_a.length + peaks_b.length - matched || 1);
+  return 0.7 * cos + 0.3 * jaccard;
+}`
 };
 
 window.MSSpec.DEMO_SINGLE_MGF = `BEGIN IONS
@@ -151,19 +240,14 @@ Num Peaks: 17
 422.1392 67.0
 447.1384 820.0
 
-BEGIN IONS
-TITLE=CHIMERA_02 | Acetaminophen + (R)-2-(Methylamino)-1-phenylethanol
-SPECTRUMID=CASMI26_GNPS_RG10_ROW58653
-PEPMASS=152.1060
-CHARGE=1+
-ADDUCT=[M+H]+
-NAME=2-(Methylamino)-1-phenylethanol [Chimeric]
-FORMULA=C9H13NO
-77.0391 0.140
-93.0578 0.210
-110.0601 0.890
-117.0704 0.340
-134.0964 0.920
-152.0706 0.650
-152.1069 1.000
-END IONS`;
+Name: Caffeine (2-Decimal Low-Res Demo)
+Formula: C8H10N4O2
+Precursor_type: [M+H]+
+PrecursorMZ: 195.09
+Num Peaks: 6
+83.06 55
+110.07 140
+123.04 82
+138.07 620
+167.08 45
+195.09 999`;

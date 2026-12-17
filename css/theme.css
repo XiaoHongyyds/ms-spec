@@ -3,8 +3,8 @@
  * ============================================================================ */
 :root {
   /* 画布与面板基础色 */
-  --bg: #ebeff5;
-  --bg-grid-dot: #d6dde8;
+  --bg: #eef2f6;
+  --bg-grid-dot: #d3dce6;
   --card: #ffffff;
   --card-alt: #f8fafc;
 
@@ -13,7 +13,7 @@
   --border-strong: #0f172a;
   --shadow-hard: 3px 3px 0px #d5dde9;
 
-  /* 字体与文本 */
+  /* 字体与文本（整体加大字号以适配 16:9 桌面宽屏，减轻视觉疲劳） */
   --text: #0f172a;
   --text-secondary: #334155;
   --muted: #64748b;
@@ -30,6 +30,10 @@
   --accent-green: #047857;
   --accent-amber: #d97706;
 
-  /* 硬朗极微倒角（0px = 纯直角，2px = 精密仪器微倒角） */
+  /* 硬朗极微倒角 */
   --radius: 2px;
+
+  /* 可拖拽分栏默认宽度 (由 docking.js 动态更新) */
+  --col-left-w: 340px;
+  --col-right-w: 450px;
 }

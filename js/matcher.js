@@ -1,7 +1,22 @@
 /* ============================================================================
- * 质谱峰匹配与相似度分析引擎：Cosine / Modified Cosine / Reverse Cosine / Entropy (js/matcher.js)
+ * 质谱峰匹配、相似度计算与得分计算细则拆解引擎 (js/matcher.js)
  * ============================================================================ */
 window.MSSpec = window.MSSpec || {};
+
+window.MSSpec.getActivePeaks = function (spec, hiddenUidSet) {
+  if (!spec) return [];
+  const filtered = hiddenUidSet && hiddenUidSet.size > 0
+    ? spec.peaks.filter(p => !hiddenUidSet.has(p.uid))
+    : spec.peaks;
+  if (filtered.length === 0) return [];
+  // 删峰后对剩余有效峰重新归一化到 100%
+  const maxRel = Math.max(...filtered.map(p => p.rel));
+  return filtered.map(p => ({
+    uid: p.uid,
+    mz: p.mz,
+    rel: maxRel > 0 ? (p.rel / maxRel) * 100.0 : 0
+  }));
+};
 
 window.MSSpec.greedyBipartiteMatch = function (pa, pb, tol, shift = 0.0) {
   const cands = [];
@@ -23,7 +38,7 @@ window.MSSpec.greedyBipartiteMatch = function (pa, pb, tol, shift = 0.0) {
     if (!usedA.has(c.i) && !usedB.has(c.j)) {
       usedA.add(c.i);
       usedB.add(c.j);
-      pairs.push({ i: c.i, j: c.j, err: c.err });
+      pairs.push({ i: c.i, j: c.j, err: c.err, prod: c.prod });
       dot += c.prod;
       sumSqA += pa[c.i].rel * pa[c.i].rel;
       sumSqB += pb[c.j].rel * pb[c.j].rel;
@@ -40,11 +55,9 @@ window.MSSpec.computeSpectralEntropy = function (probs) {
   return s;
 };
 
-window.MSSpec.analyzeSpectraPair = function (specA, specB, tol) {
-  if (!specA || !specB) return null;
-  const { greedyBipartiteMatch, computeSpectralEntropy } = window.MSSpec;
-  const pa = specA.peaks;
-  const pb = specB.peaks;
+window.MSSpec.analyzeSpectraPair = function (specA, specB, pa, pb, tol) {
+  if (!specA || !specB || !pa.length || !pb.length) return null;
+  const { greedyBipartiteMatch, computeSpectralEntropy, formatMz } = window.MSSpec;
 
   const normA = Math.sqrt(pa.reduce((s, p) => s + p.rel * p.rel, 0));
   const normB = Math.sqrt(pb.reduce((s, p) => s + p.rel * p.rel, 0));
@@ -104,22 +117,63 @@ window.MSSpec.analyzeSpectraPair = function (specA, specB, tol) {
   const unionCount = pa.length + pb.length - direct.pairs.length;
   const jaccard = unionCount > 0 ? direct.pairs.length / unionCount : 0;
 
+  // ---------- 计算细则拆解 (Why this score?) ----------
+  const topContributors = direct.pairs
+    .slice()
+    .sort((x, y) => y.prod - x.prod)
+    .slice(0, 5)
+    .map(pr => ({
+      mzA: pa[pr.i].mz,
+      mzB: pb[pr.j].mz,
+      relA: pa[pr.i].rel,
+      relB: pb[pr.j].rel,
+      errDa: pr.err,
+      sharePct: direct.dot > 0 ? (pr.prod / direct.dot) * 100 : 0
+    }));
+
+  const meanAbsErrDa = direct.pairs.length > 0
+    ? direct.pairs.reduce((s, pr) => s + Math.abs(pr.err), 0) / direct.pairs.length
+    : 0;
+  const maxAbsErrDa = direct.pairs.length > 0
+    ? Math.max(...direct.pairs.map(pr => Math.abs(pr.err)))
+    : 0;
+  const top2Share = topContributors.slice(0, 2).reduce((s, c) => s + c.sharePct, 0);
+
+  const notes = [];
+  if (direct.pairs.length === 0) {
+    notes.push(`在容差 ±${tol} Da 下无直接重合峰，Direct Cosine 为 0。`);
+  } else {
+    notes.push(`直接匹配 ${direct.pairs.length} 对峰（平均质量误差 ${meanAbsErrDa.toFixed(4)} Da，最大 ${maxAbsErrDa.toFixed(4)} Da）。`);
+    if (topContributors.length >= 2) {
+      notes.push(`前 2 大高丰度峰（m/z ${formatMz(topContributors[0].mzA, specA.mzDecimals)} 与 ${formatMz(topContributors[1].mzA, specA.mzDecimals)}）贡献了 Cosine 分子点积的 ${top2Share.toFixed(1)}%。`);
+    }
+  }
+  if (modCos - fwdCos >= 0.05) {
+    notes.push(`Modified Cosine 比标准 Cosine 高 +${(modCos - fwdCos).toFixed(3)}，说明引入前体质量差 Δm/z=${precDiff.toFixed(4)} Da 后新增了 ${modPairs.filter(x => x.type === "Modified").length} 对结构类似物迁移峰。`);
+  }
+  if (revCosA - fwdCos >= 0.12) {
+    notes.push(`Reverse Cosine (${revCosA.toFixed(3)}) 显著高于 Cosine (${fwdCos.toFixed(3)})：A 中有 ${(100 - covIntA).toFixed(1)}% 的总碎片强度未匹配，典型对应嵌合谱（共隔离杂质）或高能量额外碎裂。`);
+  }
+
+  // 生成逐峰明细表
   const detailRows = [];
   for (const p of modPairs) {
+    const share = modDot > 0 ? (p.prod / modDot) * 100 : 0;
     detailRows.push({
+      uidA: pa[p.i].uid, uidB: pb[p.j].uid,
       mzA: pa[p.i].mz, relA: pa[p.i].rel,
       mzB: pb[p.j].mz, relB: pb[p.j].rel,
-      errDa: p.err, type: p.type, sortMz: pa[p.i].mz
+      errDa: p.err, sharePct: share, type: p.type, sortMz: pa[p.i].mz
     });
   }
   for (let i = 0; i < pa.length; i++) {
     if (!modUsedA.has(i)) {
-      detailRows.push({ mzA: pa[i].mz, relA: pa[i].rel, mzB: null, relB: null, errDa: null, type: "Only A", sortMz: pa[i].mz });
+      detailRows.push({ uidA: pa[i].uid, uidB: null, mzA: pa[i].mz, relA: pa[i].rel, mzB: null, relB: null, errDa: null, sharePct: 0, type: "Only A", sortMz: pa[i].mz });
     }
   }
   for (let j = 0; j < pb.length; j++) {
     if (!modUsedB.has(j)) {
-      detailRows.push({ mzA: null, relA: null, mzB: pb[j].mz, relB: pb[j].rel, errDa: null, type: "Only B", sortMz: pb[j].mz });
+      detailRows.push({ uidA: null, uidB: pb[j].uid, mzA: null, relA: null, mzB: pb[j].mz, relB: pb[j].rel, errDa: null, sharePct: 0, type: "Only B", sortMz: pb[j].mz });
     }
   }
   detailRows.sort((x, y) => x.sortMz - y.sortMz);
@@ -142,6 +196,10 @@ window.MSSpec.analyzeSpectraPair = function (specA, specB, tol) {
     covIntB,
     jaccard,
     precDiff,
+    breakdown: {
+      normA, normB, directDot: direct.dot, modDot,
+      meanAbsErrDa, maxAbsErrDa, topContributors, notes
+    },
     detailRows
   };
 };

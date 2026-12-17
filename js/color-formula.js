@@ -1,5 +1,5 @@
 /* ============================================================================
- * 颜色格式解析（光谱波长 nm / RGB / 0xFFFFFF / #FFFFFF）与化学分子式下标格式化
+ * 颜色解析、化学分子式下标、以及 m/z 小数位自适应与文本截断工具 (js/color-formula.js)
  * ============================================================================ */
 window.MSSpec = window.MSSpec || {};
 
@@ -11,7 +11,18 @@ window.MSSpec.escapeXml = function (str) {
     .replace(/"/g, "&quot;");
 };
 
-/** 可见光波长 (380-780 nm) 转换为 #rrggbb 颜色（Dan Bruton 近似光谱色模型） */
+window.MSSpec.truncateText = function (str, maxLen = 42) {
+  const s = String(str || "");
+  if (s.length <= maxLen) return s;
+  return s.slice(0, maxLen - 1) + "…";
+};
+
+window.MSSpec.formatMz = function (mz, decimals = 4) {
+  if (!Number.isFinite(mz)) return "—";
+  const d = Math.max(0, Math.min(6, Number.isFinite(decimals) ? decimals : 4));
+  return mz.toFixed(d);
+};
+
 window.MSSpec.wavelengthToHex = function (nm) {
   const w = Math.max(380, Math.min(780, Number(nm)));
   let r = 0, g = 0, b = 0;
@@ -38,7 +49,6 @@ window.MSSpec.wavelengthToHex = function (nm) {
   return "#" + [toByte(r), toByte(g), toByte(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 };
 
-/** 解析 485nm / rgb(r,g,b) / r,g,b / 0xFFFFFF / #FFFFFF / FFFFFF */
 window.MSSpec.parseColorInput = function (raw) {
   const s = (raw || "").trim();
   if (!s) return null;
@@ -65,7 +75,6 @@ window.MSSpec.parseColorInput = function (raw) {
   return null;
 };
 
-/** 切分化学分子式中的数字下标（仅元素字母或括号后的数字下标） */
 window.MSSpec.tokenizeFormula = function (formula) {
   const f = (formula || "").trim();
   if (!f) return [];
@@ -83,7 +92,6 @@ window.MSSpec.tokenizeFormula = function (formula) {
   return tokens;
 };
 
-/** 生成 HTML 带 Times New Roman 与 <sub> 下标的分子式 */
 window.MSSpec.formatFormulaHtml = function (formula) {
   const esc = window.MSSpec.escapeXml;
   const toks = window.MSSpec.tokenizeFormula(formula);
@@ -93,8 +101,7 @@ window.MSSpec.formatFormulaHtml = function (formula) {
   ).join("")}</span>`;
 };
 
-/** 生成 SVG 内置 Times New Roman 与 dy 下标的 <tspan> 序列 */
-window.MSSpec.formatFormulaSvgTspans = function (formula, fontSize = 15, subSize = 10.8) {
+window.MSSpec.formatFormulaSvgTspans = function (formula, fontSize = 16.5, subSize = 11.8) {
   const esc = window.MSSpec.escapeXml;
   const toks = window.MSSpec.tokenizeFormula(formula);
   if (!toks.length) return "";
@@ -102,15 +109,15 @@ window.MSSpec.formatFormulaSvgTspans = function (formula, fontSize = 15, subSize
   let inSub = false;
   for (const tk of toks) {
     if (tk.sub && !inSub) {
-      out += `<tspan dy="3.3" font-size="${subSize}">`;
+      out += `<tspan dy="3.4" font-size="${subSize}">`;
       inSub = true;
     } else if (!tk.sub && inSub) {
-      out += `</tspan><tspan dy="-3.3" font-size="${fontSize}">`;
+      out += `</tspan><tspan dy="-3.4" font-size="${fontSize}">`;
       inSub = false;
     }
     out += esc(tk.text);
   }
-  if (inSub) out += `</tspan><tspan dy="-3.3" font-size="${fontSize}"> </tspan>`;
+  if (inSub) out += `</tspan><tspan dy="-3.4" font-size="${fontSize}"> </tspan>`;
   out += `</tspan>`;
   return out;
 };

@@ -1,5 +1,5 @@
 /* ============================================================================
- * 质谱多格式解析器：兼容多条 MGF + 多条 MSP + 纯峰表 (js/parser.js)
+ * 质谱多格式解析器：MGF / MSP / 纯峰表 + 有效数字小数位自适应识别 (js/parser.js)
  * ============================================================================ */
 window.MSSpec = window.MSSpec || {};
 
@@ -11,21 +11,38 @@ window.MSSpec.parsePeakTokens = function (line) {
     if (!s) continue;
     const m = s.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/);
     if (m) {
-      const mz = parseFloat(m[1]);
+      const mzStr = m[1];
+      const mz = parseFloat(mzStr);
       const intensity = parseFloat(m[2]);
       if (Number.isFinite(mz) && Number.isFinite(intensity) && intensity > 0) {
-        out.push({ mz, intensity });
+        const dotIdx = mzStr.indexOf(".");
+        const dec = dotIdx >= 0 ? mzStr.length - dotIdx - 1 : 0;
+        out.push({ mz, intensity, dec });
       }
     }
   }
   return out;
 };
 
+window.MSSpec.detectMzDecimals = function (rawPeaks, rawPepStr) {
+  // 统计该谱图中出现的最大小数位数（如全为 2 位小数则自适应显示 2 位，4 位高精度则显示 4 位）
+  let maxDec = 0;
+  for (const p of rawPeaks) {
+    if (p.dec > maxDec) maxDec = p.dec;
+  }
+  if (rawPepStr) {
+    const m = String(rawPepStr).match(/\d+\.(\d+)/);
+    if (m && m[1].length > maxDec) maxDec = m[1].length;
+  }
+  return Math.max(0, Math.min(4, maxDec));
+};
+
 window.MSSpec.finalizeParsedRecord = function (meta, rawPeaks, formatTag, index) {
   if (rawPeaks.length === 0) return null;
   const sorted = rawPeaks.slice().sort((a, b) => a.mz - b.mz);
   const maxInt = Math.max(...sorted.map(p => p.intensity));
-  const peaks = sorted.map(p => ({
+  const peaks = sorted.map((p, idx) => ({
+    uid: idx,
     mz: p.mz,
     raw: p.intensity,
     rel: maxInt > 0 ? (p.intensity / maxInt) * 100.0 : 0
@@ -38,15 +55,17 @@ window.MSSpec.finalizeParsedRecord = function (meta, rawPeaks, formatTag, index)
     if (m) pepmass = parseFloat(m[1]);
   }
 
+  const mzDecimals = window.MSSpec.detectMzDecimals(sorted, rawPep);
   const title = meta["NAME"] || meta["TITLE"] || meta["SPECTRUMID"] || `Spectrum #${index + 1}`;
   const basePeak = peaks.reduce((best, cur) => (cur.rel > best.rel ? cur : best), peaks[0]);
 
   return {
-    id: `spec_${index}_${Math.random().toString(36).slice(2, 7)}`,
+    id: `spec_${index}`,
     index: index + 1,
     format: formatTag,
     title,
     pepmass,
+    mzDecimals,
     formula: meta["FORMULA"] || "",
     adduct: meta["ADDUCT"] || meta["PRECURSOR_TYPE"] || "",
     charge: meta["CHARGE"] || "",
@@ -56,10 +75,8 @@ window.MSSpec.finalizeParsedRecord = function (meta, rawPeaks, formatTag, index)
     instrument: meta["INSTRUMENT_TYPE"] || meta["INSTRUMENT"] || "",
     ce: meta["COLLISION_ENERGY"] || "",
     spectrumId: meta["SPECTRUMID"] || meta["NIST#"] || meta["DB#"] || "",
-    comments: meta["COMMENTS"] || "",
     meta,
     peaks,
-    maxInt,
     basePeakMz: basePeak ? basePeak.mz : null
   };
 };

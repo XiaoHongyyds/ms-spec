@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>使用说明与自定义打分接口文档 · MS/MS 工作台</title>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <style>
+    .docs-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .doc-section h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 6px;
+    }
+    .doc-section h3 {
+      margin: 14px 0 6px;
+      font-size: 15px;
+      color: var(--primary);
+    }
+    .doc-section p, .doc-section li {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+    pre.code-block {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid #334155;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    code.inline {
+      font-family: var(--font-mono);
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 1px 5px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13.5px;
+    }
+    .doc-table th, .doc-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    .doc-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="docs-wrap">
+    <header>
+      <div>
+        <h1>
+          MS/MS 工作台使用说明与接口文档
+          <span class="badge">README &amp; SCORING API</span>
+        </h1>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-analyze" href="index.html">← 返回工作台主页</a>
+      </div>
+    </header>
+
+    <section class="card doc-section">
+      <h2>1. 工作台定位与 16:9 三栏布局</h2>
+      <p>本工具专为质谱分析及<strong>新型 MS/MS 相似性打分函数开发与调试</strong>设计，纯本地零依赖运行（支持直接打开 <code class="inline">index.html</code> 或部署至 GitHub Pages）：</p>
+      <ul>
+        <li><strong>左栏（数据输入与谱图目录）</strong>：支持一次性粘贴或拖入单个/多个 MGF、MSP 文件及纯两列峰表，自动拆解并在目录中选择 <strong>1 张（单谱）</strong> 或 <strong>A + B（上下镜像对照）</strong>。</li>
+        <li><strong>中栏（谱图交互画布与导出）</strong>：支持拖拽框选放大、<strong>纵坐标自适应缩放</strong>、<strong>小数位数自适应保留</strong>、<strong>点按隐去干扰峰</strong>、自定义配色（支持光谱波长 nm / RGB / 0xFFFFFF），以及一键复制/下载高清 PNG 与 SVG 矢量图。</li>
+        <li><strong>右栏（解析细则与自定义打分开发）</strong>：展示多种主流打分结果、<strong>得分计算归因细则（Top 贡献峰占比、质量误差、强度解释率）</strong>、逐峰匹配表，以及可直接测试运行的 <strong>Python / C++ / JS 自定义打分编辑器</strong>。</li>
+      </ul>
+    </section>
+
+    <section class="card doc-section">
+      <h2>2. 核心操作与新特性说明</h2>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th>功能</th>
+            <th>操作方式</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>▶ 分析 / 刷新</strong></td>
+            <td>点击顶栏 <code class="inline">▶ 分析 / 刷新</code> 或左栏 <code class="inline">▶ 分析</code></td>
+            <td>强制重新解析输入文本、刷新上下谱母离子标记（▼/▲）并重算全部打分及自定义函数。</td>
+          </tr>
+          <tr>
+            <td><strong>小数位自适应</strong></td>
+            <td>自动识别</td>
+            <td>根据原始输入 <code class="inline">m/z</code> 精度自动保留有效小数位（例如低分辨 2 位小数数据库显示 <code class="inline">195.09</code>，HRAM 显示 <code class="inline">447.1380</code>）。</td>
+          </tr>
+          <tr>
+            <td><strong>✂ 删峰 (点按 / 框选区间)</strong></td>
+            <td>开启工具栏 <code class="inline">✂ 删峰</code>，单击峰或横向拖拽区间</td>
+            <td>单击隐藏单峰；横向拖拽直接隐藏整个 <code class="inline">m/z</code> 区间内的峰（上半区仅删 A、下半区仅删 B、跨基线全删），剩余峰自动重归一化并实时重算得分；可随时单峰或全部恢复。</td>
+          </tr>
+          <tr>
+            <td><strong>碎片元素组成推算</strong></td>
+            <td>鼠标悬停峰上 / 切换「元素组成」标签页 / 勾选「峰顶分子式」</td>
+            <td>有母体 <code class="inline">Formula</code> 时自动穷举其合理子分子式（无母体时用通用 CHNOPS 推算），展示精确 <code class="inline">m/z</code>、质量误差（mDa）与不饱和度（DBE）。</td>
+          </tr>
+          <tr>
+            <td><strong>模块位置与大小自由拖拽</strong></td>
+            <td>拖拽列间分割线 / 模块底边 / 标题栏 <code class="inline">⋮⋮</code> 手柄</td>
+            <td>左右拖拽分栏分割条调整列宽；上下拖拽模块底边调整模块高度（双击底边恢复）；按住模块标题 <code class="inline">⋮⋮</code> 可跨栏拖拽交换模块位置，支持 <code class="inline">localStorage</code> 记忆与一键「重置布局」。</td>
+          </tr>
+          <tr>
+            <td><strong>自定义配色</strong></td>
+            <td>在工具栏配色框输入或点击光谱色带</td>
+            <td>支持可见光波长（如 <code class="inline">485nm</code>、<code class="inline">640nm</code>）、RGB（如 <code class="inline">rgb(37,99,235)</code>）及十六进制（如 <code class="inline">0x1D4ED8</code>、<code class="inline">#dc2626</code>）。</td>
+          </tr>
+          <tr>
+            <td><strong>纵坐标自适应</strong></td>
+            <td>勾选 <code class="inline">Y自适应</code> 后在图上拖拽框选</td>
+            <td>放大局部 <code class="inline">m/z</code> 窗口时，Y 轴自动缩放到当前窗口内的最大峰高，便于看清低丰度碎片匹配。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card doc-section">
+      <h2>3. 内置打分函数与计算细则</h2>
+      <ul>
+        <li><strong>Cosine Similarity</strong>：在容差 <code class="inline">±tol</code> 内采用贪心 1-to-1 最大乘积匹配：<code class="inline">dot(A, B) / (||A||₂ · ||B||₂)</code>。</li>
+        <li><strong>Modified Cosine</strong>：允许直接重合峰（<code class="inline">|mzA - mzB| ≤ tol</code>）或按前体质量差偏移的峰（<code class="inline">|mzA - (mzB + precA - precB)| ≤ tol</code>）参与 1-to-1 匹配。</li>
+        <li><strong>Reverse Cosine (A / B)</strong>：分母仅统计查询谱中已匹配到的峰范数，用于识别嵌合谱（忽略未匹配冗余峰）。</li>
+        <li><strong>Spectral Entropy Similarity</strong>：将峰强归一化为概率分布 <code class="inline">p</code>，按信息熵 <code class="inline">1 - (2·S(AB) - S(A) - S(B)) / (2·ln2)</code> 计算。</li>
+        <li><strong>计算细则面板（Why this score?）</strong>：会直接列出 ||A||、||B||、点积值、质量误差均值/最大值，以及 <strong>Top-5 峰对分别贡献了总分的多少百分比</strong>，帮助定位打分是否被个别大峰主导。</li>
+      </ul>
+    </section>
+
+    <section class="card doc-section">
+      <h2>4. 预留自定义打分接口（Python / C++ / JavaScript）</h2>
+      <p>在右栏切换至 <strong>「自定义打分 (Py/C++)」</strong> 标签页，即可编写并实时测试自己的打分函数。系统会自动传入已按 <code class="inline">m/z</code> 升序排列、过滤掉隐去峰且最高峰归一化为 <code class="inline">100.0</code> 的有效峰列表。</p>
+
+      <h3>4.1 Python 接口规范</h3>
+      <pre class="code-block">def score_pair(peaks_a, peaks_b, prec_a, prec_b, tol):
+    """
+    peaks_a, peaks_b: list[dict], 每个元素为 {"mz": float, "intensity": float} (最高峰 = 100.0)
+    prec_a, prec_b:   float 或 None (前体离子 m/z)
+    tol:              float (质量容差, 单位 Da)
+    return:           float (相似度得分)
+    """
+    ...
+    return score</pre>
+
+      <h3>4.2 C++ 接口规范</h3>
+      <pre class="code-block">// 本地 runner.py 自动为您注入 struct Peak { double mz; double intensity; }; 以及常见标准库头文件
+double score_pair(
+    const std::vector&lt;Peak&gt;&amp; peaks_a,
+    const std::vector&lt;Peak&gt;&amp; peaks_b,
+    double prec_a,   // 无前体时为 -1.0
+    double prec_b,   // 无前体时为 -1.0
+    double tol
+) {
+    ...
+    return score;
+}</pre>
+
+      <h3>4.3 两种运行模式说明</h3>
+      <ul>
+        <li><strong>模式 A：浏览器内置沙箱（默认，零配置/纯离线/GitHub Pages 均可用）</strong><br/>
+          不勾选「原生 runner.py」时，网页内置轻量转译执行器可直接运行标准循环、集合、数学函数（<code class="inline">sqrt / log / pow / abs / fabs / min / max</code>）构成的 Python / C++ / JS 打分算法，点击 <strong>▶ 运行测试</strong> 即刻出分。</li>
+        <li><strong>模式 B：本地原生 Python / g++ 编译执行（推荐用于 NumPy / SciPy / 复杂 C++ STL 开发）</strong><br/>
+          在文件夹内运行配套的本地执行桥 <code class="inline">python3 runner.py</code>（监听 <code class="inline">127.0.0.1:8767</code>），然后在网页勾选 <strong>「原生 runner.py」</strong>：
+          <ul>
+            <li><strong>Python</strong> 代码将直接调用您本机真实 Python 环境（可使用 <code class="inline">numpy</code>、<code class="inline">scipy</code> 等任意已安装库）；</li>
+            <li><strong>C++</strong> 代码将由本机 <code class="inline">g++ -O2 -std=c++17</code> 实时编译并原生运行返回得分。</li>
+          </ul>
+        </li>
+      </ul>
+      <pre class="code-block"># 在 MS Spec Des 目录启动网页服务与原生打分执行桥：
+python3 -m http.server 8766 --bind 127.0.0.1
+python3 runner.py</pre>
+    </section>
+
+    <section class="card doc-section">
+      <h2>5. 目录文件结构（方便二次修改）</h2>
+      <ul>
+        <li><code class="inline">index.html</code> — 主工作台页面骨架</li>
+        <li><code class="inline">docs.html</code> — 本独立使用说明与接口文档页面</li>
+        <li><code class="inline">css/theme.css</code> / <code class="inline">css/layout.css</code> — 主题配色变量与 16:9 三栏样式</li>
+        <li><code class="inline">js/config.js</code> — 默认参数、示例数据与 Python/C++/JS 模板</li>
+        <li><code class="inline">js/formula-finder.js</code> — 碎片峰精确质量元素组成推算引擎</li>
+        <li><code class="inline">js/docking.js</code> — 跨栏模块拖拽停靠与宽/高自由缩放引擎</li>
+        <li><code class="inline">js/parser.js</code> — MGF/MSP 解析与小数位自适应识别</li>
+        <li><code class="inline">js/matcher.js</code> — 内置打分函数与计算细则拆解</li>
+        <li><code class="inline">js/custom-scorer.js</code> — 自定义打分沙箱与原生桥接客户端</li>
+        <li><code class="inline">js/renderer.js</code> — SVG 绘制、自适应 Y 轴与点按删峰交互</li>
+        <li><code class="inline">runner.py</code> — 可选的本地原生 Python / g++ 打分执行桥</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>

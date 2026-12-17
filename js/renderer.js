@@ -1,5 +1,5 @@
 /* ============================================================================
- * SVG 质谱图渲染引擎：单谱 / 镜像、自适应纵坐标、智能标签防重叠与 Times New Roman 分子式
+ * SVG 质谱图渲染引擎：自适应小数位、点按删峰、三行防重叠页眉、自适应 Y 轴与大字号
  * ============================================================================ */
 window.MSSpec = window.MSSpec || {};
 
@@ -32,8 +32,9 @@ window.MSSpec.niceYMax = function (peakMaxRel) {
   return 100;
 };
 
-window.MSSpec.computeLabelPlacements = function (peaks, xScale, yZero, yDir, plotH, yMax, topN, minX, maxX, plotLeft, plotRight) {
-  if (topN <= 0) return [];
+window.MSSpec.computeLabelPlacements = function (peaks, mzDecimals, xScale, yZero, yDir, plotH, yMax, topN, minX, maxX, plotLeft, plotRight) {
+  if (topN <= 0 || !peaks.length) return [];
+  const { formatMz } = window.MSSpec;
   const visiblePeaks = peaks.filter(p => p.mz >= minX && p.mz <= maxX);
   const minShowRel = yMax * 0.02;
   const inView = visiblePeaks
@@ -42,21 +43,21 @@ window.MSSpec.computeLabelPlacements = function (peaks, xScale, yZero, yDir, plo
     .slice(0, topN);
 
   const placed = [];
-  const labelW = 46;
-  const labelH = 14;
+  const labelW = 52;
+  const labelH = 15;
   const stems = visiblePeaks.map(p => ({
     x: xScale(p.mz),
     tipY: yZero + yDir * Math.min(1, p.rel / yMax) * plotH
   }));
 
-  const clampX = x => Math.max(plotLeft + 25, Math.min(plotRight - 25, x));
+  const clampX = x => Math.max(plotLeft + 28, Math.min(plotRight - 28, x));
 
   for (const p of inView) {
     const cx = xScale(p.mz);
     const tipY = yZero + yDir * Math.min(1, p.rel / yMax) * plotH;
-    const ly = yDir < 0 ? tipY - 6 : tipY + 13;
+    const ly = yDir < 0 ? tipY - 7 : tipY + 14;
 
-    const offsets = [0, -18, 18, -32, 32];
+    const offsets = [0, -20, 20, -36, 36];
     let chosenX = null;
 
     for (const dx of offsets) {
@@ -68,8 +69,8 @@ window.MSSpec.computeLabelPlacements = function (peaks, xScale, yZero, yDir, plo
 
       const hitsOtherStem = stems.some(st => {
         if (Math.abs(st.x - cx) < 0.5) return false;
-        const nearHoriz = Math.abs(st.x - candX) < 23;
-        const stemCrossesY = yDir < 0 ? st.tipY <= ly + 2 : st.tipY >= ly - 10;
+        const nearHoriz = Math.abs(st.x - candX) < 25;
+        const stemCrossesY = yDir < 0 ? st.tipY <= ly + 2 : st.tipY >= ly - 11;
         return nearHoriz && stemCrossesY;
       });
       if (!hitsOtherStem) {
@@ -87,17 +88,19 @@ window.MSSpec.computeLabelPlacements = function (peaks, xScale, yZero, yDir, plo
     }
 
     if (chosenX !== null) {
-      placed.push({ x: chosenX, y: ly, text: p.mz.toFixed(4), mz: p.mz, rel: p.rel });
+      placed.push({ x: chosenX, y: ly, text: formatMz(p.mz, mzDecimals), mz: p.mz, rel: p.rel });
     }
   }
   return placed;
 };
 
-window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
+window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, pa, pb, options, state) {
   const {
     DEFAULT_SETTINGS,
     PRESET_THEMES,
     escapeXml,
+    truncateText,
+    formatMz,
     formatFormulaSvgTspans,
     analyzeSpectraPair,
     niceTicks,
@@ -105,32 +108,35 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
     computeLabelPlacements
   } = window.MSSpec;
 
-  const isMirror = !!(specA && specB);
-  const singleSpec = specA || specB;
+  const hasA = !!(specA && pa.length);
+  const hasB = !!(specB && pb.length);
+  const isMirror = hasA && hasB;
+  const singleSpec = hasA ? specA : hasB ? specB : null;
+  const singlePeaks = hasA ? pa : hasB ? pb : [];
   const W = DEFAULT_SETTINGS.svgWidth;
 
   if (!singleSpec) {
-    svgEl.setAttribute("viewBox", `0 0 ${W} 260`);
+    svgEl.setAttribute("viewBox", `0 0 ${W} 300`);
     svgEl.setAttribute("width", String(W));
-    svgEl.setAttribute("height", "260");
+    svgEl.setAttribute("height", "300");
     svgEl.innerHTML = `
-      <rect x="0" y="0" width="${W}" height="260" fill="#ffffff"/>
-      <text x="${W / 2}" y="130" text-anchor="middle" fill="#94a3b8" font-size="14.5">
-        请在上方输入质谱（MGF / MSP）并在右侧目录选择 1 张（单谱）或 2 张（上下对照）
+      <rect x="0" y="0" width="${W}" height="300" fill="#ffffff"/>
+      <text x="${W / 2}" y="150" text-anchor="middle" fill="#94a3b8" font-size="16">
+        请在左侧输入质谱并在目录选择 1 张（单谱）或 2 张（上下对照），或点击“▶ 分析 / 刷新”
       </text>`;
     return { isMirror: false, analysis: null, yMaxA: 100, yMaxB: 100 };
   }
 
-  const { tol, topN, theme, showPrec, autoY, manualMin, manualMax } = options;
-  const analysis = isMirror ? analyzeSpectraPair(specA, specB, tol) : null;
+  const { tol, topN, theme, showPrec, autoY, showPeakFormula, formulaTol, manualMin, manualMax } = options;
+  const analysis = isMirror ? analyzeSpectraPair(specA, specB, pa, pb, tol) : null;
 
   const allMzs = [];
-  if (specA) {
-    specA.peaks.forEach(p => allMzs.push(p.mz));
+  if (hasA) {
+    pa.forEach(p => allMzs.push(p.mz));
     if (specA.pepmass) allMzs.push(specA.pepmass);
   }
-  if (specB) {
-    specB.peaks.forEach(p => allMzs.push(p.mz));
+  if (hasB) {
+    pb.forEach(p => allMzs.push(p.mz));
     if (specB.pepmass) allMzs.push(specB.pepmass);
   }
   const dataMin = Math.min(...allMzs);
@@ -141,8 +147,8 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
   let xMax = state.zoomRange ? state.zoomRange[1] : (Number.isFinite(manualMax) ? manualMax : Math.ceil((dataMax + pad) / 10) * 10);
   if (xMax <= xMin) { xMin = 0; xMax = dataMax + 20; }
 
-  const visPeaksA = specA ? specA.peaks.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
-  const visPeaksB = specB ? specB.peaks.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
+  const visPeaksA = hasA ? pa.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
+  const visPeaksB = hasB ? pb.filter(p => p.mz >= xMin && p.mz <= xMax) : [];
   const maxVisA = visPeaksA.length ? Math.max(...visPeaksA.map(p => p.rel)) : 0;
   const maxVisB = visPeaksB.length ? Math.max(...visPeaksB.map(p => p.rel)) : 0;
 
@@ -163,12 +169,24 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
   svgEl.setAttribute("width", String(W));
   svgEl.setAttribute("height", String(H));
 
-  const margin = { left: 74, right: 34, top: isMirror ? 58 : 48, bottom: 54 };
+  // 镜像模式下顶部预留 3 行空间（Top A、Bottom B、独立得分行），彻底消除名称过长与评分重叠！
+  const margin = { left: 78, right: 36, top: isMirror ? 76 : 56, bottom: 58 };
   const plotW = W - margin.left - margin.right;
   const plotH = H - margin.top - margin.bottom;
 
   const xScale = mz => margin.left + ((mz - xMin) / (xMax - xMin)) * plotW;
-  state.renderedBounds = { left: margin.left, right: W - margin.right, top: margin.top, bottom: H - margin.bottom, xMin, xMax };
+  const yMidVal = isMirror ? margin.top + plotH / 2 : margin.top + plotH;
+  state.renderedBounds = {
+    left: margin.left,
+    right: W - margin.right,
+    top: margin.top,
+    bottom: H - margin.bottom,
+    plotH,
+    yMid: yMidVal,
+    isMirror,
+    xMin,
+    xMax
+  };
 
   const palette = theme === "custom"
     ? {
@@ -180,59 +198,78 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
 
   const parts = [];
   parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`);
-  parts.push(`<rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}" fill="#ffffff" stroke="${palette.axis}" stroke-width="1.4"/>`);
+  parts.push(`<rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}" fill="#ffffff" stroke="${palette.axis}" stroke-width="1.5"/>`);
 
   const xTicks = niceTicks(xMin, xMax, 8);
   for (const xt of xTicks) {
     const px = xScale(xt);
     parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top}" x2="${px.toFixed(2)}" y2="${margin.top + plotH}" stroke="#f1f5f9" stroke-width="1"/>`);
-    parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top + plotH}" x2="${px.toFixed(2)}" y2="${margin.top + plotH + 5}" stroke="${palette.axis}" stroke-width="1.3"/>`);
-    parts.push(`<text x="${px.toFixed(2)}" y="${margin.top + plotH + 20}" text-anchor="middle" font-size="11.5" fill="#1e293b">${xt}</text>`);
+    parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top + plotH}" x2="${px.toFixed(2)}" y2="${margin.top + plotH + 6}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+    parts.push(`<text x="${px.toFixed(2)}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="13" fill="#1e293b">${xt}</text>`);
   }
 
-  parts.push(`<text x="${(margin.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="13" font-weight="700" font-style="italic" fill="#0f172a">m/z</text>`);
-  parts.push(`<text x="20" y="${(margin.top + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" transform="rotate(-90 20 ${(margin.top + plotH / 2).toFixed(1)})">Relative Intensity (%)</text>`);
+  parts.push(`<text x="${(margin.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="15" font-weight="700" font-style="italic" fill="#0f172a">m/z</text>`);
+  parts.push(`<text x="22" y="${(margin.top + plotH / 2).toFixed(1)}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0f172a" transform="rotate(-90 22 ${(margin.top + plotH / 2).toFixed(1)})">Relative Intensity (%)</text>`);
 
   if (isMirror) {
     const yMid = margin.top + plotH / 2;
-    const halfH = plotH / 2 - 30;
+    const halfH = plotH / 2 - 32;
 
     for (const frac of [1.0, 0.5]) {
       const val = Number((yMaxA * frac).toFixed(1));
       const py = yMid - frac * halfH;
       parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
-      parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.3"/>`);
-      parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#1e293b">${val}</text>`);
+      parts.push(`<line x1="${margin.left - 6}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+      parts.push(`<text x="${margin.left - 10}" y="${(py + 4.5).toFixed(2)}" text-anchor="end" font-size="13" fill="#1e293b">${val}</text>`);
     }
-    parts.push(`<line x1="${margin.left - 5}" y1="${yMid.toFixed(2)}" x2="${margin.left}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.3"/>`);
-    parts.push(`<text x="${margin.left - 9}" y="${(yMid + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#1e293b">0</text>`);
+    parts.push(`<line x1="${margin.left - 6}" y1="${yMid.toFixed(2)}" x2="${margin.left}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+    parts.push(`<text x="${margin.left - 10}" y="${(yMid + 4.5).toFixed(2)}" text-anchor="end" font-size="13" fill="#1e293b">0</text>`);
     for (const frac of [0.5, 1.0]) {
       const val = Number((yMaxB * frac).toFixed(1));
       const py = yMid + frac * halfH;
       parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
-      parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.3"/>`);
-      parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#1e293b">${val}</text>`);
+      parts.push(`<line x1="${margin.left - 6}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+      parts.push(`<text x="${margin.left - 10}" y="${(py + 4.5).toFixed(2)}" text-anchor="end" font-size="13" fill="#1e293b">${val}</text>`);
     }
 
-    parts.push(`<line x1="${margin.left}" y1="${yMid.toFixed(2)}" x2="${margin.left + plotW}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+    parts.push(`<line x1="${margin.left}" y1="${yMid.toFixed(2)}" x2="${margin.left + plotW}" y2="${yMid.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.5"/>`);
 
-    const titleA = `${specA.title}${specA.pepmass ? ` (m/z ${specA.pepmass.toFixed(4)})` : ""}`;
-    const titleB = `${specB.title}${specB.pepmass ? ` (m/z ${specB.pepmass.toFixed(4)})` : ""}`;
-    const fA = specA.formula ? `  ·  Formula: ${formatFormulaSvgTspans(specA.formula, 14.5, 10.5)}` : "";
-    const fB = specB.formula ? `  ·  Formula: ${formatFormulaSvgTspans(specB.formula, 14.5, 10.5)}` : "";
-    parts.push(`<rect x="${margin.left}" y="11" width="11" height="11" fill="${palette.aMatch}"/>`);
-    parts.push(`<text x="${margin.left + 16}" y="21" font-size="12.5" font-weight="600" fill="#0f172a">Top (A): ${escapeXml(titleA)}${fA}</text>`);
-    parts.push(`<rect x="${margin.left}" y="31" width="11" height="11" fill="${palette.bMatch}"/>`);
-    parts.push(`<text x="${margin.left + 16}" y="41" font-size="12.5" font-weight="600" fill="#0f172a">Bottom (B): ${escapeXml(titleB)}${fB}</text>`);
+    // 页眉三行独立排版：截断超长命名 + 评分独立一行，确保永不重叠
+    const nameA = truncateText(specA.title, 46);
+    const nameB = truncateText(specB.title, 46);
+    const pepA = specA.pepmass ? ` (m/z ${formatMz(specA.pepmass, specA.mzDecimals)})` : "";
+    const pepB = specB.pepmass ? ` (m/z ${formatMz(specB.pepmass, specB.mzDecimals)})` : "";
+    const fA = specA.formula ? `  ·  ${formatFormulaSvgTspans(specA.formula, 16, 11.5)}` : "";
+    const fB = specB.formula ? `  ·  ${formatFormulaSvgTspans(specB.formula, 16, 11.5)}` : "";
+
+    parts.push(`<rect x="${margin.left}" y="11" width="12" height="12" fill="${palette.aMatch}"/>`);
+    parts.push(`<text x="${margin.left + 18}" y="22" font-size="14" font-weight="600" fill="#0f172a">Top (A): ${escapeXml(nameA + pepA)}${fA}</text>`);
+
+    parts.push(`<rect x="${margin.left}" y="33" width="12" height="12" fill="${palette.bMatch}"/>`);
+    parts.push(`<text x="${margin.left + 18}" y="44" font-size="14" font-weight="600" fill="#0f172a">Bottom (B): ${escapeXml(nameB + pepB)}${fB}</text>`);
 
     if (analysis) {
-      parts.push(`<text x="${W - margin.right}" y="21" text-anchor="end" font-size="11.5" font-weight="700" fill="#334155">Cos: ${analysis.fwdCos.toFixed(3)}  |  ModCos: ${analysis.modCos.toFixed(3)}  |  RevCos(A): ${analysis.revCosA.toFixed(3)}</text>`);
+      parts.push(`<text x="${margin.left}" y="65" font-size="13" font-weight="700" fill="#334155">Cosine: ${analysis.fwdCos.toFixed(4)}   |   ModCos: ${analysis.modCos.toFixed(4)}   |   RevCos(A): ${analysis.revCosA.toFixed(4)}   |   Entropy: ${analysis.entropySim.toFixed(4)}   |   Matched: ${analysis.directCount}</text>`);
     }
 
     parts.push(`<defs><clipPath id="plot-clip"><rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
     parts.push(`<g clip-path="url(#plot-clip)">`);
 
-    specA.peaks.forEach((p, idx) => {
+    // 母离子虚线引导与三角标记（放在峰杆下方层级，保证清晰且实时刷新）
+    if (showPrec) {
+      if (specA.pepmass && specA.pepmass >= xMin && specA.pepmass <= xMax) {
+        const px = xScale(specA.pepmass);
+        parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top}" x2="${px.toFixed(2)}" y2="${yMid.toFixed(2)}" stroke="${palette.aMatch}" stroke-width="1" stroke-dasharray="3,3" opacity="0.35"/>`);
+        parts.push(`<polygon points="${px - 6},${margin.top + 1} ${px + 6},${margin.top + 1} ${px},${margin.top + 10}" fill="${palette.aMatch}"/>`);
+      }
+      if (specB.pepmass && specB.pepmass >= xMin && specB.pepmass <= xMax) {
+        const px = xScale(specB.pepmass);
+        parts.push(`<line x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${margin.top + plotH}" stroke="${palette.bMatch}" stroke-width="1" stroke-dasharray="3,3" opacity="0.35"/>`);
+        parts.push(`<polygon points="${px - 6},${margin.top + plotH - 1} ${px + 6},${margin.top + plotH - 1} ${px},${margin.top + plotH - 10}" fill="${palette.bMatch}"/>`);
+      }
+    }
+
+    pa.forEach((p, idx) => {
       if (p.mz < xMin || p.mz > xMax) return;
       const px = xScale(p.mz);
       const py = yMid - Math.min(1, p.rel / yMaxA) * halfH;
@@ -240,11 +277,11 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
       const isMod = analysis && !isDirect && analysis.matchedModA.has(idx);
       const col = isDirect ? palette.aMatch : isMod ? palette.aMod : palette.a;
       const mState = isDirect ? "direct" : isMod ? "mod" : "none";
-      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.0 : 1.5}"/>`);
-      parts.push(`<line class="peak-hit" data-side="A" data-idx="${idx}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.2 : 1.7}"/>`);
+      parts.push(`<line class="peak-hit" data-side="A" data-idx="${idx}" data-uid="${p.uid}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="9"/>`);
     });
 
-    specB.peaks.forEach((p, idx) => {
+    pb.forEach((p, idx) => {
       if (p.mz < xMin || p.mz > xMax) return;
       const px = xScale(p.mz);
       const py = yMid + Math.min(1, p.rel / yMaxB) * halfH;
@@ -252,34 +289,34 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
       const isMod = analysis && !isDirect && analysis.matchedModB.has(idx);
       const col = isDirect ? palette.bMatch : isMod ? palette.bMod : palette.b;
       const mState = isDirect ? "direct" : isMod ? "mod" : "none";
-      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.0 : 1.5}"/>`);
-      parts.push(`<line class="peak-hit" data-side="B" data-idx="${idx}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${col}" stroke-width="${isDirect || isMod ? 2.2 : 1.7}"/>`);
+      parts.push(`<line class="peak-hit" data-side="B" data-idx="${idx}" data-uid="${p.uid}" data-mstate="${mState}" x1="${px.toFixed(2)}" y1="${yMid.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="9"/>`);
     });
 
-    if (showPrec) {
-      if (specA.pepmass && specA.pepmass >= xMin && specA.pepmass <= xMax) {
-        const px = xScale(specA.pepmass);
-        parts.push(`<polygon points="${px - 5},${margin.top + 1} ${px + 5},${margin.top + 1} ${px},${margin.top + 8}" fill="${palette.aMatch}"/>`);
-      }
-      if (specB.pepmass && specB.pepmass >= xMin && specB.pepmass <= xMax) {
-        const px = xScale(specB.pepmass);
-        parts.push(`<polygon points="${px - 5},${margin.top + plotH - 1} ${px + 5},${margin.top + plotH - 1} ${px},${margin.top + plotH - 8}" fill="${palette.bMatch}"/>`);
-      }
-    }
-
-    const labelsA = computeLabelPlacements(specA.peaks, xScale, yMid, -1, halfH, yMaxA, topN, xMin, xMax, margin.left, W - margin.right);
+    const { findFragmentFormulas } = window.MSSpec;
+    const labelsA = computeLabelPlacements(pa, specA.mzDecimals, xScale, yMid, -1, halfH, yMaxA, topN, xMin, xMax, margin.left, W - margin.right);
     for (const lb of labelsA) {
-      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+      let extraF = "";
+      if (showPeakFormula && findFragmentFormulas) {
+        const hits = findFragmentFormulas(lb.mz, { parentFormula: specA.formula, ionMode: specA.ionMode, tolDa: formulaTol || 0.01, maxHits: 1 });
+        if (hits.length) extraF = ` ${formatFormulaSvgTspans(hits[0].formula, 10.5, 8)}`;
+      }
+      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="500" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.8" stroke-linejoin="round">${lb.text}${extraF}</text>`);
     }
-    const labelsB = computeLabelPlacements(specB.peaks, xScale, yMid, +1, halfH, yMaxB, topN, xMin, xMax, margin.left, W - margin.right);
+    const labelsB = computeLabelPlacements(pb, specB.mzDecimals, xScale, yMid, +1, halfH, yMaxB, topN, xMin, xMax, margin.left, W - margin.right);
     for (const lb of labelsB) {
-      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+      let extraF = "";
+      if (showPeakFormula && findFragmentFormulas) {
+        const hits = findFragmentFormulas(lb.mz, { parentFormula: specB.formula, ionMode: specB.ionMode, tolDa: formulaTol || 0.01, maxHits: 1 });
+        if (hits.length) extraF = ` ${formatFormulaSvgTspans(hits[0].formula, 10.5, 8)}`;
+      }
+      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="500" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.8" stroke-linejoin="round">${lb.text}${extraF}</text>`);
     }
     parts.push(`</g>`);
   } else {
-    const sideLabel = specA ? "A" : "B";
+    const sideLabel = hasA ? "A" : "B";
     const yBottom = margin.top + plotH;
-    const usableH = plotH - 32;
+    const usableH = plotH - 34;
     const yMaxS = yMaxA;
 
     for (const frac of [0, 0.25, 0.5, 0.75, 1.0]) {
@@ -288,40 +325,49 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, options, state) {
       if (frac > 0) {
         parts.push(`<line x1="${margin.left}" y1="${py.toFixed(2)}" x2="${margin.left + plotW}" y2="${py.toFixed(2)}" stroke="#f1f5f9" stroke-width="1"/>`);
       }
-      parts.push(`<line x1="${margin.left - 5}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.3"/>`);
-      parts.push(`<text x="${margin.left - 9}" y="${(py + 4).toFixed(2)}" text-anchor="end" font-size="11.5" fill="#1e293b">${val}</text>`);
+      parts.push(`<line x1="${margin.left - 6}" y1="${py.toFixed(2)}" x2="${margin.left}" y2="${py.toFixed(2)}" stroke="${palette.axis}" stroke-width="1.4"/>`);
+      parts.push(`<text x="${margin.left - 10}" y="${(py + 4.5).toFixed(2)}" text-anchor="end" font-size="13" fill="#1e293b">${val}</text>`);
     }
 
-    const titleText = `${singleSpec.title}${singleSpec.pepmass ? `  |  Precursor m/z ${singleSpec.pepmass.toFixed(4)}` : ""}`;
-    const fSingle = singleSpec.formula ? `  |  Formula: ${formatFormulaSvgTspans(singleSpec.formula, 16, 11.5)}` : "";
-    parts.push(`<text x="${margin.left}" y="29" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(titleText)}${fSingle}</text>`);
-    parts.push(`<text x="${W - margin.right}" y="29" text-anchor="end" font-size="12" fill="#475569">${singleSpec.format} · ${singleSpec.peaks.length} peaks</text>`);
+    const nameS = truncateText(singleSpec.title, 48);
+    const pepS = singleSpec.pepmass ? `  |  Precursor m/z ${formatMz(singleSpec.pepmass, singleSpec.mzDecimals)}` : "";
+    const fSingle = singleSpec.formula ? `  |  ${formatFormulaSvgTspans(singleSpec.formula, 17, 12)}` : "";
+    parts.push(`<text x="${margin.left}" y="26" font-size="14.5" font-weight="700" fill="#0f172a">${escapeXml(nameS + pepS)}${fSingle}</text>`);
+    parts.push(`<text x="${margin.left}" y="46" font-size="12.5" font-weight="600" fill="#475569">${singleSpec.format} · ${singlePeaks.length} peaks · Precision: ${singleSpec.mzDecimals} decimals</text>`);
 
     parts.push(`<defs><clipPath id="plot-clip"><rect x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
     parts.push(`<g clip-path="url(#plot-clip)">`);
 
-    const stemCol = specA ? palette.aMatch : palette.bMatch;
-    singleSpec.peaks.forEach((p, idx) => {
+    const stemCol = hasA ? palette.aMatch : palette.bMatch;
+    if (showPrec && singleSpec.pepmass && singleSpec.pepmass >= xMin && singleSpec.pepmass <= xMax) {
+      const px = xScale(singleSpec.pepmass);
+      parts.push(`<line x1="${px.toFixed(2)}" y1="${margin.top}" x2="${px.toFixed(2)}" y2="${yBottom.toFixed(2)}" stroke="${stemCol}" stroke-width="1" stroke-dasharray="3,3" opacity="0.35"/>`);
+      parts.push(`<polygon points="${px - 6},${margin.top + 1} ${px + 6},${margin.top + 1} ${px},${margin.top + 10}" fill="${stemCol}"/>`);
+    }
+
+    singlePeaks.forEach((p, idx) => {
       if (p.mz < xMin || p.mz > xMax) return;
       const px = xScale(p.mz);
       const py = yBottom - Math.min(1, p.rel / yMaxS) * usableH;
-      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${stemCol}" stroke-width="1.7"/>`);
-      parts.push(`<line class="peak-hit" data-side="${sideLabel}" data-idx="${idx}" data-mstate="none" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="8"/>`);
+      parts.push(`<line class="peak-stem" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="${stemCol}" stroke-width="1.9"/>`);
+      parts.push(`<line class="peak-hit" data-side="${sideLabel}" data-idx="${idx}" data-uid="${p.uid}" data-mstate="none" x1="${px.toFixed(2)}" y1="${yBottom.toFixed(2)}" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="transparent" stroke-width="9"/>`);
     });
 
-    if (showPrec && singleSpec.pepmass && singleSpec.pepmass >= xMin && singleSpec.pepmass <= xMax) {
-      const px = xScale(singleSpec.pepmass);
-      parts.push(`<polygon points="${px - 5},${margin.top + 1} ${px + 5},${margin.top + 1} ${px},${margin.top + 8}" fill="${stemCol}"/>`);
-    }
-
-    const labels = computeLabelPlacements(singleSpec.peaks, xScale, yBottom, -1, usableH, yMaxS, topN, xMin, xMax, margin.left, W - margin.right);
+    const { findFragmentFormulas } = window.MSSpec;
+    const labels = computeLabelPlacements(singlePeaks, singleSpec.mzDecimals, xScale, yBottom, -1, usableH, yMaxS, topN, xMin, xMax, margin.left, W - margin.right);
     for (const lb of labels) {
-      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">${lb.text}</text>`);
+      let extraF = "";
+      if (showPeakFormula && findFragmentFormulas) {
+        const hits = findFragmentFormulas(lb.mz, { parentFormula: singleSpec.formula, ionMode: singleSpec.ionMode, tolDa: formulaTol || 0.01, maxHits: 1 });
+        if (hits.length) extraF = ` ${formatFormulaSvgTspans(hits[0].formula, 10.5, 8)}`;
+      }
+      parts.push(`<text x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="500" fill="#0f172a" paint-order="stroke" stroke="#ffffff" stroke-width="3.8" stroke-linejoin="round">${lb.text}${extraF}</text>`);
     }
     parts.push(`</g>`);
   }
 
   parts.push(`<rect id="zoom-rect" x="0" y="${margin.top}" width="0" height="${plotH}" fill="rgba(29, 78, 216, 0.12)" stroke="#1d4ed8" stroke-dasharray="4,3" display="none"/>`);
+  parts.push(`<rect id="delete-rect" x="0" y="${margin.top}" width="0" height="${plotH}" fill="rgba(220, 38, 38, 0.14)" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" display="none"/>`);
   svgEl.innerHTML = parts.join("\n");
 
   return { isMirror, analysis, yMaxA, yMaxB };
