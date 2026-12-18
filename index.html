@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS/MS 质谱可视化与匹配打分开发工作台</title>
+  <title>质谱匹配打分工作台</title>
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <script defer src="js/config.js"></script>
@@ -22,12 +22,12 @@
     <header>
       <div>
         <h1>
-          MS/MS 质谱图分析与打分开发工作台
-          <span class="badge">v0.5 · DOCKABLE WORKBENCH</span>
+          MS质谱图分析匹配与打分工作台
+          <span class="badge">v0.5</span>
         </h1>
       </div>
       <div class="header-actions">
-        <button class="btn btn-analyze" id="btn-analyze-top">▶ 分析 / 刷新</button>
+        <button class="btn btn-analyze" id="btn-analyze-top">▶  分析 / 刷新</button>
         <button class="btn" id="btn-demo-single">单谱示例</button>
         <button class="btn" id="btn-demo-batch">多谱混排示例</button>
         <label class="btn" style="cursor:pointer;">
@@ -46,7 +46,7 @@
           <div class="panel-head">
             <div class="panel-title">
               <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
-              质谱输入区 (MGF / MSP)
+              质谱输入区
             </div>
             <div style="display:flex; gap:6px;">
               <button class="btn btn-sm btn-primary" id="btn-analyze-bar">▶ 分析</button>
@@ -62,8 +62,8 @@
         <section class="card" data-module-id="mod-catalog">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
-              谱图目录（选 1 或 2 张）
+              <span class="drag-handle" title="拖拽模块位置">⋮⋮</span>
+              谱图目录
             </div>
             <div style="display:flex; gap:5px;">
               <button class="btn btn-xs" id="btn-swap-ab">交换 A/B</button>
@@ -80,14 +80,14 @@
         </section>
       </div>
 
-      <div class="col-splitter" id="splitter-lc" title="左右拖拽调整左栏宽度"></div>
+      <div class="col-splitter" id="splitter-lc" title="宽度调整"></div>
 
       <div class="dock-column" id="col-center">
         <section class="card" data-module-id="mod-plot">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
-              谱图交互画布与导出
+              <span class="drag-handle" title="拖拽模块位置">⋮⋮</span>
+              谱图画布
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button class="btn btn-sm" id="btn-measure-mode">📏 峰间测距</button>
@@ -105,10 +105,10 @@
                 <label class="field">
                   配色
                   <select id="opt-theme">
-                    <option value="classic">经典蓝红（上蓝/下红）</option>
-                    <option value="match">匹配高亮（绿/橙/灰）</option>
-                    <option value="mono">出版黑白</option>
-                    <option value="custom">自定义配色</option>
+                    <option value="classic">经典</option>
+                    <option value="match">匹配</option>
+                    <option value="mono">出版</option>
+                    <option value="custom">自定义</option>
                   </select>
                 </label>
                 <label class="field">
@@ -158,8 +158,8 @@
                 <input type="color" id="col-mod-picker" value="#d97706" />
                 <input type="text" class="color-text" id="col-mod-text" value="rgb(217,119,6)" />
               </label>
-              <div class="spectrum-bar-wrap" title="点击光谱条提取波长颜色到当前焦点的颜色框">
-                <span>光谱(380–750nm):</span>
+              <div class="spectrum-bar-wrap" title="吸取颜色">
+                <span>光谱</span>
                 <div class="spectrum-strip" id="spectrum-strip"></div>
                 <span id="spectrum-hover-nm" style="min-width:44px; font-family:var(--font-mono);">—</span>
               </div>
