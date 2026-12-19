@@ -164,7 +164,9 @@ window.MSSpec.initDockingLayout = function () {
     // 为每张模块卡片底部注入拖拽调高条
     const resizer = document.createElement("div");
     resizer.className = "card-height-resizer";
-    resizer.title = "上下拖拽调整此模块高度（双击恢复自适应高度）";
+    resizer.title = window.MSSpec.t
+      ? window.MSSpec.t("resizerTitle")
+      : "上下拖拽调整此模块高度（双击恢复自适应高度）";
     card.appendChild(resizer);
 
     resizer.addEventListener("mousedown", e => {

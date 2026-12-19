@@ -66,10 +66,15 @@ window.MSSpec.parseColorInput = function (raw) {
     return "#" + h.toLowerCase();
   }
 
-  const rgbMatch = s.match(/^(?:rgb\s*\(\s*)?(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*\)?$/i);
+  const rgbMatch =
+    s.match(/^rgb\s*\(\s*(\d{1,3})[\s,，]+(\d{1,3})[\s,，]+(\d{1,3})\s*\)$/i) ||
+    s.match(/^(\d{1,3})[\s,，]+(\d{1,3})[\s,，]+(\d{1,3})$/);
   if (rgbMatch) {
-    const nums = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(n => Math.max(0, Math.min(255, parseInt(n, 10))));
-    return "#" + nums.map(x => x.toString(16).padStart(2, "0")).join("");
+    const nums = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(n => parseInt(n, 10));
+    if (nums.every(n => n >= 0 && n <= 255)) {
+      return "#" + nums.map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+    return null;
   }
 
   return null;

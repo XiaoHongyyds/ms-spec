@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <script defer src="js/config.js"></script>
+  <script defer src="js/i18n.js"></script>
   <script defer src="js/color-formula.js"></script>
   <script defer src="js/formula-finder.js"></script>
   <script defer src="js/parser.js"></script>
@@ -16,26 +17,27 @@
   <script defer src="js/docking.js"></script>
   <script defer src="js/app.js"></script>
 </head>
-<body>
+<body data-lang="zh">
   <div class="app-shell">
     <!-- 顶部仪器栏 -->
     <header>
       <div>
         <h1>
-          MS质谱图分析匹配与打分工作台
-          <span class="badge">v0.5</span>
+          <span data-i18n="appTitle">MS质谱图分析匹配与打分工作台</span>
+          <span class="badge">v0.7</span>
         </h1>
       </div>
       <div class="header-actions">
-        <button class="btn btn-analyze" id="btn-analyze-top">▶  分析 / 刷新</button>
-        <button class="btn" id="btn-demo-single">单谱示例</button>
-        <button class="btn" id="btn-demo-batch">多谱混排示例</button>
+        <button class="btn btn-analyze" id="btn-analyze-top" data-i18n="btnAnalyzeTop">▶  分析 / 刷新</button>
+        <button class="btn" id="btn-demo-single" data-i18n="btnDemoSingle">单谱示例</button>
+        <button class="btn" id="btn-demo-batch" data-i18n="btnDemoBatch">多谱混排示例</button>
         <label class="btn" style="cursor:pointer;">
-          导入 .mgf / .msp
+          <span data-i18n="btnImport">导入 .mgf / .msp</span>
           <input type="file" id="file-input" accept=".mgf,.msp,.txt" multiple style="display:none;" />
         </label>
-        <button class="btn" id="btn-reset-layout" title="恢复默认三栏模块位置与大小">重置布局</button>
-        <a class="btn" href="docs.html" target="_blank">📖 使用说明与接口文档</a>
+        <button class="btn" id="btn-reset-layout" data-i18n="btnResetLayout" data-i18n-title="btnResetLayoutTitle" title="恢复默认三栏模块位置与大小">重置布局</button>
+        <button class="btn" id="btn-lang-toggle" data-i18n="btnLangToggle" data-i18n-title="btnLangToggleTitle" title="切换为英文界面 / Switch to English">English</button>
+        <a class="btn" href="docs.html" target="_blank" data-i18n="btnDocs">📖 使用说明与接口文档</a>
       </div>
     </header>
 
@@ -45,57 +47,57 @@
         <section class="card drop-zone" id="drop-zone" data-module-id="mod-input">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
-              质谱输入区
+              <span class="drag-handle" data-i18n-title="dragTitle" title="拖拽模块位置">⋮⋮</span>
+              <span data-i18n="modInput">质谱输入区</span>
             </div>
             <div style="display:flex; gap:6px;">
-              <button class="btn btn-sm btn-primary" id="btn-analyze-bar">▶ 分析</button>
-              <button class="btn btn-sm" id="btn-clear-input">清空</button>
+              <button class="btn btn-sm btn-primary" id="btn-analyze-bar" data-i18n="btnAnalyzeBar">▶ 分析</button>
+              <button class="btn btn-sm" id="btn-clear-input" data-i18n="btnClearInput">清空</button>
             </div>
           </div>
-          <textarea class="spec-input" id="input-raw" placeholder="粘贴 1 张或多张质谱 (BEGIN IONS ... END IONS 或 Name: ... Num Peaks: ...)，或直接拖入 .mgf / .msp 文件..."></textarea>
+          <textarea class="spec-input" id="input-raw" data-i18n-placeholder="inputPlaceholder" placeholder="粘贴 1 张或多张质谱 (BEGIN IONS ... END IONS 或 Name: ... Num Peaks: ...)，或直接拖入 .mgf / .msp 文件..."></textarea>
           <div class="parse-status">
-            <span id="parse-summary">等待输入...</span>
+            <span id="parse-summary" data-i18n="parseWaiting">等待输入...</span>
           </div>
         </section>
 
         <section class="card" data-module-id="mod-catalog">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="drag-handle" title="拖拽模块位置">⋮⋮</span>
-              谱图目录
+              <span class="drag-handle" data-i18n-title="dragTitle" title="拖拽模块位置">⋮⋮</span>
+              <span data-i18n="modCatalog">谱图目录</span>
             </div>
             <div style="display:flex; gap:5px;">
-              <button class="btn btn-xs" id="btn-swap-ab">交换 A/B</button>
-              <button class="btn btn-xs" id="btn-clear-b">仅单谱</button>
+              <button class="btn btn-xs" id="btn-swap-ab" data-i18n="btnSwapAB">交换 A/B</button>
+              <button class="btn btn-xs" id="btn-clear-b" data-i18n="btnClearB">仅单谱</button>
             </div>
           </div>
           <div class="catalog-controls">
-            <input type="text" class="catalog-search" id="catalog-search" placeholder="过滤名称、公式、m/z..." />
+            <input type="text" class="catalog-search" id="catalog-search" data-i18n-placeholder="catalogSearchPlaceholder" placeholder="过滤名称、公式、m/z..." />
             <span id="catalog-count" style="font-size:12px; color:var(--muted); white-space:nowrap;">0/0</span>
           </div>
           <div class="catalog-list" id="catalog-list">
-            <div class="catalog-empty">暂无解析到的谱图</div>
+            <div class="catalog-empty" data-i18n="catalogEmptyNone">请在上方粘贴 MGF / MSP 质谱文本</div>
           </div>
         </section>
       </div>
 
-      <div class="col-splitter" id="splitter-lc" title="宽度调整"></div>
+      <div class="col-splitter" id="splitter-lc" data-i18n-title="splitterTitle" title="宽度调整"></div>
 
       <div class="dock-column" id="col-center">
         <section class="card" data-module-id="mod-plot">
           <div class="panel-head">
             <div class="panel-title">
-              <span class="drag-handle" title="拖拽模块位置">⋮⋮</span>
-              谱图画布
+              <span class="drag-handle" data-i18n-title="dragTitle" title="拖拽模块位置">⋮⋮</span>
+              <span data-i18n="modPlot">谱图画布</span>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-sm" id="btn-measure-mode">📏 峰间测距</button>
-              <button class="btn btn-sm" id="btn-delete-mode">✂ 删峰 (点按/框选区间)</button>
-              <button class="btn btn-sm btn-primary" id="btn-copy-png">复制 PNG</button>
-              <button class="btn btn-sm" id="btn-copy-svg">复制 SVG</button>
-              <button class="btn btn-sm btn-success" id="btn-dl-png">下载 PNG</button>
-              <button class="btn btn-sm" id="btn-dl-svg">下载 SVG</button>
+              <button class="btn btn-sm" id="btn-measure-mode" data-i18n="btnMeasure">📏 峰间测距</button>
+              <button class="btn btn-sm" id="btn-delete-mode" data-i18n="btnDelete">✂ 删峰 (点按/框选区间)</button>
+              <button class="btn btn-sm btn-primary" id="btn-copy-png" data-i18n="btnCopyPng">复制 PNG</button>
+              <button class="btn btn-sm" id="btn-copy-svg" data-i18n="btnCopySvg">复制 SVG</button>
+              <button class="btn btn-sm btn-success" id="btn-dl-png" data-i18n="btnDlPng">下载 PNG</button>
+              <button class="btn btn-sm" id="btn-dl-svg" data-i18n="btnDlSvg">下载 SVG</button>
             </div>
           </div>
 
@@ -103,72 +105,72 @@
             <div class="toolbar-row">
               <div class="controls-group">
                 <label class="field">
-                  配色
+                  <span data-i18n="labelTheme">配色</span>
                   <select id="opt-theme">
-                    <option value="classic">经典</option>
-                    <option value="match">匹配</option>
-                    <option value="mono">出版</option>
-                    <option value="custom">自定义</option>
+                    <option value="classic" data-i18n="themeClassic">经典</option>
+                    <option value="match" data-i18n="themeMatch">匹配</option>
+                    <option value="mono" data-i18n="themeMono">出版</option>
+                    <option value="custom" data-i18n="themeCustom">自定义</option>
                   </select>
                 </label>
                 <label class="field">
-                  容差(Da)
+                  <span data-i18n="labelTol">容差(Da)</span>
                   <input type="number" id="opt-tol" value="0.02" step="0.005" min="0.001" max="1" />
                 </label>
                 <label class="field">
-                  Top-N
+                  <span data-i18n="labelTopN">Top-N</span>
                   <input type="number" id="opt-topn" value="8" min="0" max="25" />
                 </label>
                 <label class="field">
-                  m/z
-                  <input type="number" id="opt-xmin" placeholder="自动" step="10" />
+                  <span data-i18n="labelMz">m/z</span>
+                  <input type="number" id="opt-xmin" data-i18n-placeholder="autoPlaceholder" placeholder="自动" step="10" />
                   <span>~</span>
-                  <input type="number" id="opt-xmax" placeholder="自动" step="10" />
-                  <button class="btn btn-sm" id="btn-reset-zoom">重置</button>
+                  <input type="number" id="opt-xmax" data-i18n-placeholder="autoPlaceholder" placeholder="自动" step="10" />
+                  <button class="btn btn-sm" id="btn-reset-zoom" data-i18n="btnResetZoom">重置</button>
                 </label>
                 <label class="field" style="cursor:pointer;">
                   <input type="checkbox" id="opt-autoy" checked />
-                  Y自适应
+                  <span data-i18n="labelAutoY">Y自适应</span>
                 </label>
                 <label class="field" style="cursor:pointer;">
                   <input type="checkbox" id="opt-prec" checked />
-                  母离子(▼)
+                  <span data-i18n="labelPrec">母离子(▼)</span>
                 </label>
-                <label class="field" style="cursor:pointer;" title="在谱图 Top-N 峰顶旁直接标注推算的最优候选分子式">
+                <label class="field" style="cursor:pointer;" data-i18n-title="labelPeakFormulaTitle" title="在谱图 Top-N 峰顶旁直接标注推算的最优候选分子式">
                   <input type="checkbox" id="opt-peak-formula" />
-                  峰顶分子式
+                  <span data-i18n="labelPeakFormula">峰顶分子式</span>
                 </label>
               </div>
             </div>
 
             <div class="custom-color-bar" id="custom-color-bar">
-              <strong style="color:var(--text);">配色自定义：</strong>
-              <label class="color-ctrl" title="支持 460nm、rgb(37,99,235)、0x2563EB">
+              <strong style="color:var(--text); white-space:nowrap;" data-i18n="customColorTitle">自定义</strong>
+              <label class="color-ctrl" data-i18n-title="colorATitle" title="支持 460nm、37,99,235、37 99 235 或 0x2563EB">
                 <span>A</span>
                 <input type="color" id="col-a-picker" value="#2563eb" />
                 <input type="text" class="color-text" id="col-a-text" value="0x2563EB" />
               </label>
-              <label class="color-ctrl" title="支持 640nm、rgb(220,38,38)、0xDC2626">
+              <label class="color-ctrl" data-i18n-title="colorBTitle" title="支持 640nm、220,38,38、220 38 38 或 0xDC2626">
                 <span>B</span>
                 <input type="color" id="col-b-picker" value="#dc2626" />
                 <input type="text" class="color-text" id="col-b-text" value="640nm" />
               </label>
-              <label class="color-ctrl" title="修饰偏移匹配色">
-                <span>修饰</span>
+              <label class="color-ctrl" data-i18n-title="colorModTitle" title="修饰偏移匹配色，支持 217,119,6、217 119 6、460nm 或 0xD97706">
+                <span data-i18n="colorModLabel">修饰</span>
                 <input type="color" id="col-mod-picker" value="#d97706" />
-                <input type="text" class="color-text" id="col-mod-text" value="rgb(217,119,6)" />
+                <input type="text" class="color-text" id="col-mod-text" value="217,119,6" />
               </label>
-              <div class="spectrum-bar-wrap" title="吸取颜色">
-                <span>光谱</span>
+              <div class="spectrum-bar-wrap" data-i18n-title="spectrumTitle" title="吸取颜色">
+                <span data-i18n="spectrumLabel">光谱</span>
                 <div class="spectrum-strip" id="spectrum-strip"></div>
-                <span id="spectrum-hover-nm" style="min-width:44px; font-family:var(--font-mono);">—</span>
+                <span id="spectrum-hover-nm" style="min-width:30px; font-family:var(--font-mono);">—</span>
               </div>
             </div>
           </div>
 
           <div class="metrics-bar">
             <div class="metric-pills" id="metrics-pills"></div>
-            <div id="canvas-mode-hint" style="font-size:12.5px; color:var(--muted);">
+            <div id="canvas-mode-hint" style="font-size:12.5px; color:var(--muted);" data-i18n="modeHintDefault">
               拖拽框选放大 · 双击重置 · 悬停查看候选分子式
             </div>
           </div>
@@ -182,28 +184,28 @@
 
           <div class="png-fallback-box" id="png-fallback-box">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong>已生成 PNG 预览（可右键 → “复制图像”）：</strong>
-              <button class="btn btn-sm" onclick="document.getElementById('png-fallback-box').style.display='none'">关闭</button>
+              <strong data-i18n="pngFallbackTitle">已生成 PNG 预览（可右键 → “复制图像”）：</strong>
+              <button class="btn btn-sm" onclick="document.getElementById('png-fallback-box').style.display='none'" data-i18n="btnClose">关闭</button>
             </div>
             <img id="png-fallback-img" alt="Rendered Spectrum PNG" />
           </div>
         </section>
       </div>
 
-      <div class="col-splitter" id="splitter-cr" title="左右拖拽调整右栏宽度"></div>
+      <div class="col-splitter" id="splitter-cr" data-i18n-title="splitterTitle" title="宽度调整"></div>
 
       <div class="dock-column" id="col-right">
         <section class="card" id="analysis-panel" data-module-id="mod-analysis">
           <div class="analysis-header">
             <div class="panel-title">
-              <span class="drag-handle" title="按住此处拖拽移动模块位置">⋮⋮</span>
-              解析细则与打分函数开发
+              <span class="drag-handle" data-i18n-title="dragTitle" title="拖拽模块位置">⋮⋮</span>
+              <span data-i18n="modAnalysis">解析细则与打分函数开发</span>
             </div>
             <div class="analysis-tabs">
-              <button class="tab-btn active" data-tab="overview">总览与细则</button>
-              <button class="tab-btn" data-tab="peaks">逐峰明细</button>
-              <button class="tab-btn" data-tab="formulas">元素组成</button>
-              <button class="tab-btn" data-tab="custom">自定义打分</button>
+              <button class="tab-btn active" data-tab="overview" data-i18n="tabOverview">总览与细则</button>
+              <button class="tab-btn" data-tab="peaks" data-i18n="tabPeaks">逐峰明细</button>
+              <button class="tab-btn" data-tab="formulas" data-i18n="tabFormulas">元素组成</button>
+              <button class="tab-btn" data-tab="custom" data-i18n="tabCustom">自定义打分</button>
             </div>
           </div>
 
@@ -213,7 +215,7 @@
           <div id="analysis-body-custom" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
               <label class="field">
-                语言
+                <span data-i18n="customLangLabel">语言</span>
                 <select id="custom-lang-select">
                   <option value="python">Python (def score_pair)</option>
                   <option value="cpp">C++ (double score_pair)</option>
@@ -221,16 +223,16 @@
                 </select>
               </label>
               <div style="display:flex; gap:6px; align-items:center;">
-                <label class="field" style="font-size:12px; cursor:pointer;" title="开启后将向本地 runner.py (127.0.0.1:8767) 发送真实 Python / g++ 编译执行">
+                <label class="field" style="font-size:12px; cursor:pointer;" data-i18n-title="customNativeTitle" title="开启后将向本地 runner.py (127.0.0.1:8767) 发送真实 Python / g++ 编译执行">
                   <input type="checkbox" id="custom-use-native" />
-                  原生 runner.py
+                  <span data-i18n="customNativeLabel">原生 runner.py</span>
                 </label>
-                <button class="btn btn-xs" id="btn-reset-custom-code">重置模板</button>
-                <button class="btn btn-sm btn-primary" id="btn-run-custom">▶ 运行测试</button>
+                <button class="btn btn-xs" id="btn-reset-custom-code" data-i18n="btnResetCustomCode">重置模板</button>
+                <button class="btn btn-sm btn-primary" id="btn-run-custom" data-i18n="btnRunCustom">▶ 运行测试</button>
               </div>
             </div>
             <textarea class="code-editor" id="custom-code-editor" spellcheck="false"></textarea>
-            <div class="custom-score-out" id="custom-score-out">点击“▶ 运行测试”即可在当前 A/B 有效峰上计算您的自定义打分，结果将同步显示在总览卡片中。详见右上角《📖 使用说明与接口文档》。</div>
+            <div class="custom-score-out" id="custom-score-out" data-i18n="customScorePlaceholder">点击“▶ 运行测试”即可在当前 A/B 有效峰上计算您的自定义打分，结果将同步显示在总览卡片中。详见右上角《📖 使用说明与接口文档》。</div>
           </div>
         </section>
       </div>

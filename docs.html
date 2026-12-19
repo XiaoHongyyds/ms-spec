@@ -97,7 +97,7 @@
         <p>本工具专为质谱展示及<strong>新型 MS/MS 相似性打分函数开发与调试</strong>设计，纯前端零依赖即可本地或部署至 GitHub Pages 运行：</p>
         <ul>
           <li><strong>左栏（数据输入与谱图目录）</strong>：支持粘贴或拖入单个/多个 MGF、MSP 文件及纯两列峰表，自动拆解并在目录中选择 <strong>1 张（单谱）</strong> 或 <strong>A + B（上下镜像对照）</strong>。</li>
-          <li><strong>中栏（谱图交互画布与导出）</strong>：支持拖拽框选放大、<strong>纵坐标自适应缩放</strong>、<strong>小数位数自适应保留</strong>、<strong>点按/区间框选删峰</strong>、<strong>📏 峰间测距</strong>、自定义配色（光谱波长 nm / RGB / 0xFFFFFF），以及导出高清 PNG 与 SVG 矢量图。</li>
+          <li><strong>中栏（谱图交互画布与导出）</strong>：支持拖拽框选放大、<strong>纵坐标自适应缩放</strong>、<strong>小数位数自适应保留</strong>、<strong>点按/区间框选删峰</strong>、<strong>📏 峰间测距</strong>、自定义配色（光谱波长 nm / 三数字 RGB 如 <code class="inline">217,119,6</code> 或 <code class="inline">217 119 6</code> / <code class="inline">0xFFFFFF</code>，兼容 <code class="inline">rgb(...)</code>），以及导出高清 PNG 与 SVG 矢量图。</li>
           <li><strong>右栏（解析细则与自定义打分开发）</strong>：单击任意评分卡片即可独立展开该算法的<strong>计算公式与贡献峰细则</strong>；支持逐峰明细表、<strong>元素组成批量推算（Da / mDa 切换）</strong>，以及可直接测试的 <strong>Python / C++ / JS 自定义打分编辑器</strong>。</li>
         </ul>
       </section>
@@ -181,7 +181,7 @@ double score_pair(
         <p>This tool is built for MS/MS spectral visualization and <strong>rapid prototyping of custom spectral similarity scoring functions</strong>. It runs purely client-side with zero build steps (compatible with local <code class="inline">file://</code>, local HTTP, and GitHub Pages):</p>
         <ul>
           <li><strong>Left Column (Input &amp; Catalog)</strong>: Paste or drop single/multi-spectrum MGF, MSP, or plain peak lists. Automatically parses all spectra into a searchable catalog where you select <strong>1 spectrum (single plot)</strong> or <strong>A + B (mirror comparison)</strong>.</li>
-          <li><strong>Center Column (Interactive Plot &amp; Export)</strong>: Supports drag-to-zoom with <strong>adaptive Y-axis scaling</strong>, <strong>adaptive m/z decimal precision</strong>, <strong>click/range peak hiding</strong>, <strong>📏 peak-to-peak Δm/z ruler</strong>, custom colors (visible wavelength nm / RGB / 0xFFFFFF), and 3× PNG / vector SVG copy &amp; export.</li>
+          <li><strong>Center Column (Interactive Plot &amp; Export)</strong>: Supports drag-to-zoom with <strong>adaptive Y-axis scaling</strong>, <strong>adaptive m/z decimal precision</strong>, <strong>click/range peak hiding</strong>, <strong>📏 peak-to-peak Δm/z ruler</strong>, custom colors (visible wavelength nm / 3-number RGB such as <code class="inline">217,119,6</code> or <code class="inline">217 119 6</code> / <code class="inline">0xFFFFFF</code>, plus <code class="inline">rgb(...)</code>), and 3× PNG / vector SVG copy &amp; export.</li>
           <li><strong>Right Column (Score Breakdown &amp; Custom Scorer)</strong>: Click any metric card to expand its <strong>isolated formula &amp; peak contribution breakdown</strong>. Includes a matched-peak table, <strong>batch elemental subformula annotation (mDa / Da toggle)</strong>, and an embedded <strong>Python / C++ / JS custom scoring editor</strong>.</li>
         </ul>
       </section>
@@ -264,15 +264,18 @@ python3 runner.py</pre>
 
   <script>
     (function () {
-      const KEY = "ms_spec_docs_lang";
-      let lang = localStorage.getItem(KEY) || "zh";
+      const KEY = "ms_spec_lang";
+      const LEGACY_KEY = "ms_spec_docs_lang";
+      let lang = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || "zh";
       function applyLang() {
+        document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
         document.body.setAttribute("data-lang", lang);
-        document.getElementById("btn-lang-toggle").textContent = lang === "zh" ? "Switch to English" : "切换为中文";
+        document.getElementById("btn-lang-toggle").textContent = lang === "zh" ? "English" : "中文";
       }
       document.getElementById("btn-lang-toggle").addEventListener("click", () => {
         lang = lang === "zh" ? "en" : "zh";
         localStorage.setItem(KEY, lang);
+        localStorage.setItem(LEGACY_KEY, lang);
         applyLang();
       });
       applyLang();

@@ -17,7 +17,11 @@
     getActivePeaks,
     evaluateCustomScore,
     renderSvgPlot,
-    initDockingLayout
+    initDockingLayout,
+    getLang,
+    setLang,
+    t,
+    applyStaticI18n
   } = window.MSSpec;
 
   const state = {
@@ -83,10 +87,10 @@
       );
     });
 
-    document.getElementById("catalog-count").textContent = `${filtered.length} / ${state.catalog.length} 张谱`;
+    document.getElementById("catalog-count").textContent = t("catalogCount", { shown: filtered.length, total: state.catalog.length });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div class="catalog-empty">${state.catalog.length ? "没有匹配过滤条件的谱图" : "请在上方粘贴 MGF / MSP 质谱文本"}</div>`;
+      listEl.innerHTML = `<div class="catalog-empty">${state.catalog.length ? t("catalogEmptyFilter") : t("catalogEmptyNone")}</div>`;
       return;
     }
 
@@ -103,14 +107,14 @@
               <div class="spec-name" title="${escapeXml(s.title)}">#${s.index} ${escapeXml(s.title)}</div>
               <div class="spec-sub">
                 <span class="fmt-tag ${fmtCls}">${s.format}</span>
-                <span>${s.pepmass ? `m/z ${formatMz(s.pepmass, s.mzDecimals)}` : "无母离子"}</span>
+                <span>${s.pepmass ? `m/z ${formatMz(s.pepmass, s.mzDecimals)}` : t("noPrecursor")}</span>
                 <span>${s.peaks.length - hiddenCnt}/${s.peaks.length}p</span>
                 ${s.formula ? `<span>${formatFormulaHtml(s.formula)}</span>` : ""}
               </div>
             </div>
             <div class="spec-actions">
-              <button class="role-btn ${isA ? "on-a" : ""}" onclick="MSSpecApp.setRoleA('${s.id}')">A (上)</button>
-              <button class="role-btn ${isB ? "on-b" : ""}" onclick="MSSpecApp.setRoleB('${s.id}')">B (下)</button>
+              <button class="role-btn ${isA ? "on-a" : ""}" onclick="MSSpecApp.setRoleA('${s.id}')">${t("roleBtnA")}</button>
+              <button class="role-btn ${isB ? "on-b" : ""}" onclick="MSSpecApp.setRoleB('${s.id}')">${t("roleBtnB")}</button>
             </div>
           </div>
         `;
@@ -154,8 +158,8 @@
     if (!p2) {
       bar.style.display = "flex";
       bar.innerHTML = `
-        <span><strong>📏 测距起点 P1：</strong>谱图 ${p1.side} · m/z <strong>${formatMz(p1.mz, p1.decimals)}</strong> (${p1.rel.toFixed(1)}%) — 请点击第二个峰 P2</span>
-        <button class="btn btn-xs" onclick="MSSpecApp.clearMeasure()">清除测距</button>
+        ${t("measureP1Prompt", { side: p1.side, mz: formatMz(p1.mz, p1.decimals), rel: p1.rel.toFixed(1) })}
+        <button class="btn btn-xs" onclick="MSSpecApp.clearMeasure()">${t("measureClear")}</button>
       `;
       return;
     }
@@ -172,7 +176,8 @@
     let lossText = "";
     if (lossHits.length) {
       const h = lossHits[0];
-      lossText = `常见差值匹配：<strong>${h.name}</strong> (${h.err >= 0 ? "+" : ""}${(h.err * 1000).toFixed(1)} mDa)`;
+      const errTxt = `${h.err >= 0 ? "+" : ""}${(h.err * 1000).toFixed(1)}`;
+      lossText = t("measureLossHit", { name: h.name, err: errTxt });
     } else if (dmz >= 12) {
       // 推算质量差的中性化学式组成
       const specRef = getSelectedA() || getSelectedB();
@@ -183,20 +188,21 @@
         maxHits: 2
       });
       if (fHits.length) {
-        lossText = `差值元素组成候选：${fHits.map(f => `${formatFormulaHtml(f.formula)} (${f.errDa >= 0 ? "+" : ""}${(f.errDa * 1000).toFixed(1)}mDa)`).join(" / ")}`;
+        const list = fHits.map(f => `${formatFormulaHtml(f.formula)} (${f.errDa >= 0 ? "+" : ""}${(f.errDa * 1000).toFixed(1)}mDa)`).join(" / ");
+        lossText = t("measureFormulaHit", { list });
       }
     }
 
     bar.style.display = "flex";
     bar.innerHTML = `
       <div>
-        <strong>📏 峰间测距：</strong>
+        <strong>${t("measureLabel")}</strong>
         ${p1.side}(${formatMz(p1.mz, p1.decimals)}) ↔ ${p2.side}(${formatMz(p2.mz, p2.decimals)})
         · <strong>Δm/z = ${dmz.toFixed(dec)} Da</strong> (${signed >= 0 ? "+" : ""}${signed.toFixed(dec)})
-        · 强度比 ${ratio}×
+        · ${t("measureRatio", { ratio })}
         ${lossText ? ` · ${lossText}` : ""}
       </div>
-      <button class="btn btn-xs" onclick="MSSpecApp.clearMeasure()">清除测距</button>
+      <button class="btn btn-xs" onclick="MSSpecApp.clearMeasure()">${t("measureClear")}</button>
     `;
   }
 
@@ -211,7 +217,7 @@
         const pk = spec.peaks.find(p => p.uid === uid);
         if (pk) {
           chips.push(
-            `<span class="hidden-chip" onclick="MSSpecApp.restorePeak('${spec.id}', ${uid})" title="点击恢复此峰">${label}: ${formatMz(pk.mz, spec.mzDecimals)} ×</span>`
+            `<span class="hidden-chip" onclick="MSSpecApp.restorePeak('${spec.id}', ${uid})" title="${escapeXml(t("hiddenRestoreTitle"))}">${label}: ${formatMz(pk.mz, spec.mzDecimals)} ×</span>`
           );
         }
       }
@@ -222,11 +228,11 @@
     } else {
       bar.style.display = "flex";
       const shownChips = chips.slice(0, 12).join("");
-      const moreTxt = chips.length > 12 ? `<span>…等共 ${chips.length} 峰</span>` : "";
+      const moreTxt = chips.length > 12 ? `<span>${t("hiddenMore", { n: chips.length })}</span>` : "";
       bar.innerHTML = `
-        <strong>已隐去 ${chips.length} 根峰：</strong>
+        <strong>${t("hiddenBarLabel", { n: chips.length })}</strong>
         ${shownChips}${moreTxt}
-        <button class="btn btn-xs" onclick="MSSpecApp.restoreAllPeaks()">全部恢复</button>
+        <button class="btn btn-xs" onclick="MSSpecApp.restoreAllPeaks()">${t("btnRestoreAll")}</button>
       `;
     }
   }
@@ -249,14 +255,14 @@
       state.customScoreResult = { ok: true, score: res.score, engine: res.engine };
       const outEl = document.getElementById("custom-score-out");
       if (outEl) {
-        outEl.textContent = `运行成功 [${res.engine}]\n自定义得分: ${res.score.toFixed(6)}`;
+        outEl.textContent = t("customRunOk", { engine: res.engine, score: res.score.toFixed(6) });
         outEl.style.color = "var(--accent-green)";
       }
     } catch (err) {
       state.customScoreResult = { ok: false, error: err.message };
       const outEl = document.getElementById("custom-score-out");
       if (outEl) {
-        outEl.textContent = `运行出错: ${err.message}`;
+        outEl.textContent = t("customRunErr", { error: err.message });
         outEl.style.color = "var(--accent-red)";
       }
     }
@@ -303,39 +309,41 @@
     }
     if (isMirror && analysis) {
       const yNote = yMaxA === 100 && yMaxB === 100 ? "100%" : `A:${yMaxA}% / B:${yMaxB}%`;
+      const sep = getLang() === "zh" ? "：" : ": ";
       box.innerHTML = `
-        <span class="pill">模式：<strong>上下镜像对照</strong></span>
-        <span class="pill">Cos：<strong>${analysis.fwdCos.toFixed(4)}</strong></span>
-        <span class="pill">ModCos：<strong>${analysis.modCos.toFixed(4)}</strong></span>
-        <span class="pill">RevCos(A)：<strong>${analysis.revCosA.toFixed(4)}</strong></span>
-        <span class="pill">Y 轴：<strong>${yNote}</strong></span>
+        <span class="pill">${t("pillMode")}<strong>${t("pillMirror")}</strong></span>
+        <span class="pill">Cos${sep}<strong>${analysis.fwdCos.toFixed(4)}</strong></span>
+        <span class="pill">ModCos${sep}<strong>${analysis.modCos.toFixed(4)}</strong></span>
+        <span class="pill">RevCos(A)${sep}<strong>${analysis.revCosA.toFixed(4)}</strong></span>
+        <span class="pill">${t("pillYAxis")}<strong>${yNote}</strong></span>
       `;
     } else {
       const s = specA || specB;
       const act = specA ? pa : pb;
+      const sep = getLang() === "zh" ? "：" : ": ";
       box.innerHTML = `
-        <span class="pill">模式：<strong>单张谱图 (${s.format})</strong></span>
-        <span class="pill">有效峰：<strong>${act.length}/${s.peaks.length}</strong></span>
-        ${s.pepmass ? `<span class="pill">Precursor m/z：<strong>${formatMz(s.pepmass, s.mzDecimals)}</strong></span>` : ""}
-        <span class="pill">小数位：<strong>${s.mzDecimals} 位</strong></span>
-        <span class="pill">Y 轴：<strong>0–${yMaxA}%</strong></span>
+        <span class="pill">${t("pillMode")}<strong>${t("pillSingle", { fmt: s.format })}</strong></span>
+        <span class="pill">${t("pillActivePeaks")}<strong>${act.length}/${s.peaks.length}</strong></span>
+        ${s.pepmass ? `<span class="pill">Precursor m/z${sep}<strong>${formatMz(s.pepmass, s.mzDecimals)}</strong></span>` : ""}
+        <span class="pill">${t("pillPrecision")}<strong>${t("pillPrecisionVal", { d: s.mzDecimals })}</strong></span>
+        <span class="pill">${t("pillYAxis")}<strong>0–${yMaxA}%</strong></span>
       `;
     }
   }
 
   function renderMetaCard(spec, activePeaks, roleName, dotClass) {
     if (!spec) {
-      return `<div class="meta-box" style="color:var(--muted); text-align:center; padding:18px;">未选择 ${roleName}</div>`;
+      return `<div class="meta-box" style="color:var(--muted); text-align:center; padding:18px;">${t("metaUnselected", { role: roleName })}</div>`;
     }
     return `
       <div class="meta-box">
         <div class="meta-box-title"><span class="dot ${dotClass}"></span>${roleName} · ${escapeXml(spec.title)}</div>
         <table class="meta-table">
-          <tr><th>格式 / ID</th><td>${spec.format}${spec.spectrumId ? ` · ${escapeXml(spec.spectrumId)}` : ""}</td></tr>
+          <tr><th>${t("metaFmtId")}</th><td>${spec.format}${spec.spectrumId ? ` · ${escapeXml(spec.spectrumId)}` : ""}</td></tr>
           <tr><th>Precursor m/z</th><td>${spec.pepmass ? formatMz(spec.pepmass, spec.mzDecimals) : "—"} ${spec.adduct ? `(${escapeXml(spec.adduct)})` : ""} ${spec.charge ? `[${escapeXml(spec.charge)}]` : ""}</td></tr>
-          <tr><th>分子式 / 极性</th><td>${spec.formula ? formatFormulaHtml(spec.formula) : "—"} ${spec.ionMode ? `· ${escapeXml(spec.ionMode)}` : ""}</td></tr>
-          <tr><th>有效峰数</th><td>${activePeaks.length} / ${spec.peaks.length} peaks（小数自适应 ${spec.mzDecimals} 位）</td></tr>
-          <tr><th>仪器 / 能量</th><td>${spec.instrument ? escapeXml(spec.instrument) : "—"} ${spec.ce ? `· ${escapeXml(spec.ce)}` : ""}</td></tr>
+          <tr><th>${t("metaFormulaPol")}</th><td>${spec.formula ? formatFormulaHtml(spec.formula) : "—"} ${spec.ionMode ? `· ${escapeXml(spec.ionMode)}` : ""}</td></tr>
+          <tr><th>${t("metaActivePeaks")}</th><td>${t("metaActivePeaksVal", { act: activePeaks.length, total: spec.peaks.length, d: spec.mzDecimals })}</td></tr>
+          <tr><th>${t("metaInstCe")}</th><td>${spec.instrument ? escapeXml(spec.instrument) : "—"} ${spec.ce ? `· ${escapeXml(spec.ce)}` : ""}</td></tr>
           ${spec.inchikey ? `<tr><th>InChIKey</th><td>${escapeXml(spec.inchikey)}</td></tr>` : ""}
         </table>
       </div>
@@ -345,7 +353,7 @@
   function renderMetricBreakdownBox(metric, specA, specB, analysis) {
     if (!metric || !analysis) return "";
     const bd = analysis.breakdown;
-    const closeBtn = `<button class="btn btn-xs" onclick="MSSpecApp.selectMetric(null)">收起</button>`;
+    const closeBtn = `<button class="btn btn-xs" onclick="MSSpecApp.selectMetric(null)">${t("btnCollapse")}</button>`;
 
     if (metric === "cosine") {
       const bars = bd.topContributors.map(c => `
@@ -359,14 +367,14 @@
       return `
         <div class="breakdown-box">
           <div class="breakdown-header">
-            <h4>Cosine Similarity 计算细则</h4>${closeBtn}
+            <h4>${t("bdCosTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">Cos = dot(A, B) / (||A||₂ · ||B||₂) = ${bd.directDot.toFixed(0)} / (${bd.normA.toFixed(2)} × ${bd.normB.toFixed(2)}) = ${analysis.fwdCos.toFixed(4)}</div>
           <ul class="breakdown-list">
-            <li>直接 1-to-1 匹配峰对：<strong>${analysis.directCount} 对</strong>（容差 ±${analysis.tol} Da，平均误差 ${bd.meanAbsErrDa.toFixed(4)} Da，最大 ${bd.maxAbsErrDa.toFixed(4)} Da）。</li>
-            ${bd.topContributors.length >= 2 ? `<li>前 2 大强峰贡献了分子点积的 <strong>${top2Share.toFixed(1)}%</strong>。</li>` : ""}
+            <li>${t("bdCosMatched", { n: analysis.directCount, tol: analysis.tol, mean: bd.meanAbsErrDa.toFixed(4), max: bd.maxAbsErrDa.toFixed(4) })}</li>
+            ${bd.topContributors.length >= 2 ? `<li>${t("bdCosTop2", { pct: top2Share.toFixed(1) })}</li>` : ""}
           </ul>
-          ${bars ? `<div style="margin-top:8px; font-weight:700; font-size:12px;">Top 贡献峰对占比：</div>${bars}` : ""}
+          ${bars ? `<div style="margin-top:8px; font-weight:700; font-size:12px;">${t("bdCosTopList")}</div>${bars}` : ""}
         </div>
       `;
     }
@@ -380,35 +388,37 @@
         </div>
       `).join("");
       const gain = analysis.modCos - analysis.fwdCos;
+      const diffTxt = `${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)}`;
       return `
         <div class="breakdown-box" style="border-left-color:var(--accent-amber);">
           <div class="breakdown-header">
-            <h4>Modified Cosine 计算细则</h4>${closeBtn}
+            <h4>${t("bdModTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">ModCos = mod_dot(A, B) / (||A||₂ · ||B||₂) = ${bd.modDot.toFixed(0)} / (${bd.normA.toFixed(2)} × ${bd.normB.toFixed(2)}) = ${analysis.modCos.toFixed(4)}</div>
           <ul class="breakdown-list">
-            <li>前体质量差 Δm/z = <strong>${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)} Da</strong>。</li>
-            <li>在直接匹配（${analysis.directCount} 对）基础上，新增前体偏移匹配 <strong>${analysis.modOnlyCount} 对</strong>，使得分较 Cosine 提升 <strong>+${gain.toFixed(4)}</strong>。</li>
+            <li>${t("bdModDiff", { diff: diffTxt })}</li>
+            <li>${t("bdModGain", { direct: analysis.directCount, mod: analysis.modOnlyCount, gain: gain.toFixed(4) })}</li>
           </ul>
-          ${bars ? `<div style="margin-top:8px; font-weight:700; font-size:12px;">新增偏移匹配峰（占总点积%）：</div>${bars}` : `<div style="margin-top:6px; color:var(--muted);">当前无额外的偏移匹配峰。</div>`}
+          ${bars ? `<div style="margin-top:8px; font-weight:700; font-size:12px;">${t("bdModTopList")}</div>${bars}` : `<div style="margin-top:6px; color:var(--muted);">${t("bdModNone")}</div>`}
         </div>
       `;
     }
 
     if (metric === "revcos") {
-      const unA = bd.topUnmatchedA.map(p => `${formatMz(p.mz, specA.mzDecimals)} (${p.rel.toFixed(1)}%)`).join("、") || "无";
-      const unB = bd.topUnmatchedB.map(p => `${formatMz(p.mz, specB.mzDecimals)} (${p.rel.toFixed(1)}%)`).join("、") || "无";
+      const sep = getLang() === "zh" ? "、" : ", ";
+      const unA = bd.topUnmatchedA.map(p => `${formatMz(p.mz, specA.mzDecimals)} (${p.rel.toFixed(1)}%)`).join(sep) || t("noneText");
+      const unB = bd.topUnmatchedB.map(p => `${formatMz(p.mz, specB.mzDecimals)} (${p.rel.toFixed(1)}%)`).join(sep) || t("noneText");
       return `
         <div class="breakdown-box" style="border-left-color:#7c3aed;">
           <div class="breakdown-header">
-            <h4>Reverse Cosine (A / B) 计算细则</h4>${closeBtn}
+            <h4>${t("bdRevTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">RevCos(A) = ${bd.directDot.toFixed(0)} / (||A_matched||·||B||) = ${bd.directDot.toFixed(0)} / (${bd.matchedNormA.toFixed(2)} × ${bd.normB.toFixed(2)}) = ${analysis.revCosA.toFixed(4)}</div>
           <ul class="breakdown-list">
-            <li><strong>RevCos(A) = ${analysis.revCosA.toFixed(4)}</strong>：分母剔除了 A 中 <strong>${(100 - analysis.covIntA).toFixed(1)}%</strong> 的未匹配强度（可用于判断 B 是否嵌合于 A 中）。</li>
-            <li><strong>RevCos(B) = ${analysis.revCosB.toFixed(4)}</strong>：||B_matched|| = ${bd.matchedNormB.toFixed(2)}，B 未匹配强度占比 ${(100 - analysis.covIntB).toFixed(1)}%。</li>
-            <li>A 最强未匹配峰：${unA}</li>
-            <li>B 最强未匹配峰：${unB}</li>
+            <li>${t("bdRevA", { val: analysis.revCosA.toFixed(4), un: (100 - analysis.covIntA).toFixed(1) })}</li>
+            <li>${t("bdRevB", { val: analysis.revCosB.toFixed(4), norm: bd.matchedNormB.toFixed(2), un: (100 - analysis.covIntB).toFixed(1) })}</li>
+            <li>${t("bdRevTopUnA", { list: unA })}</li>
+            <li>${t("bdRevTopUnB", { list: unB })}</li>
           </ul>
         </div>
       `;
@@ -418,12 +428,12 @@
       return `
         <div class="breakdown-box" style="border-left-color:var(--accent-green);">
           <div class="breakdown-header">
-            <h4>Spectral Entropy Similarity 计算细则</h4>${closeBtn}
+            <h4>${t("bdEntTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">Sim = 1 − (2·S_AB − S_A − S_B) / (2·ln2) = 1 − (2×${bd.sAB.toFixed(4)} − ${bd.sA.toFixed(4)} − ${bd.sB.toFixed(4)}) / 1.3863 = ${analysis.entropySim.toFixed(4)}</div>
           <ul class="breakdown-list">
-            <li>将峰强归一化为概率分布（∑p = 1）后计算香农熵：S(A) = ${bd.sA.toFixed(4)}，S(B) = ${bd.sB.toFixed(4)}，1:1 混合谱熵 S(AB) = ${bd.sAB.toFixed(4)}。</li>
-            <li>信息熵对多根低丰度峰的分布变化更敏感，不容易被单一母离子基峰完全主导。</li>
+            <li>${t("bdEntDesc", { sA: bd.sA.toFixed(4), sB: bd.sB.toFixed(4), sAB: bd.sAB.toFixed(4) })}</li>
+            <li>${t("bdEntNote")}</li>
           </ul>
         </div>
       `;
@@ -433,15 +443,16 @@
       const dmzPpm = specA.pepmass && specB.pepmass && specB.pepmass > 0
         ? (((specA.pepmass - specB.pepmass) / specB.pepmass) * 1e6).toFixed(2)
         : "—";
+      const diffTxt = `${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)}`;
       return `
         <div class="breakdown-box" style="border-left-color:#475569;">
           <div class="breakdown-header">
-            <h4>前体质量差与 Jaccard 重叠细则</h4>${closeBtn}
+            <h4>${t("bdPrecTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">Jaccard = |A ∩ B| / |A ∪ B| = ${analysis.directCount} / (${analysis.nA} + ${analysis.nB} − ${analysis.directCount}) = ${(analysis.jaccard * 100).toFixed(2)}%</div>
           <ul class="breakdown-list">
-            <li>Precursor A = ${specA.pepmass ? formatMz(specA.pepmass, specA.mzDecimals) : "—"}，Precursor B = ${specB.pepmass ? formatMz(specB.pepmass, specB.mzDecimals) : "—"}。</li>
-            <li>质量差 Δm/z = ${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)} Da（${dmzPpm} ppm）。</li>
+            <li>Precursor A = ${specA.pepmass ? formatMz(specA.pepmass, specA.mzDecimals) : "—"} · Precursor B = ${specB.pepmass ? formatMz(specB.pepmass, specB.mzDecimals) : "—"}</li>
+            <li>${t("bdPrecDiff", { diff: diffTxt, ppm: dmzPpm })}</li>
           </ul>
         </div>
       `;
@@ -451,12 +462,12 @@
       return `
         <div class="breakdown-box" style="border-left-color:var(--accent-green); background:#f0fdf4;">
           <div class="breakdown-header">
-            <h4>Custom Score 运行细则</h4>${closeBtn}
+            <h4>${t("bdCustomTitle")}</h4>${closeBtn}
           </div>
           <div class="formula-banner">score_pair(peaks_a[${analysis.nA}], peaks_b[${analysis.nB}], prec_a, prec_b, tol=${analysis.tol}) = ${state.customScoreResult.score.toFixed(6)}</div>
           <ul class="breakdown-list">
-            <li>执行引擎：<strong>${escapeXml(state.customScoreResult.engine)}</strong></li>
-            <li>传入峰列表已过滤掉手动隐去的峰，且按 m/z 升序、最高峰=100.0 归一化。</li>
+            <li>${t("bdCustomEngine", { engine: escapeXml(state.customScoreResult.engine) })}</li>
+            <li>${t("bdCustomNote")}</li>
           </ul>
         </div>
       `;
@@ -470,7 +481,7 @@
     const pk = document.getElementById("analysis-body-peaks");
 
     if (!specA && !specB) {
-      ov.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">选择谱图后此处将展示评分结果、计算细则与基本信息。</div>`;
+      ov.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">${t("analysisEmpty")}</div>`;
       pk.innerHTML = "";
       return;
     }
@@ -485,7 +496,7 @@
       const actM = state.activeMetric;
       const customCard = state.customScoreResult && state.customScoreResult.ok
         ? `<div class="score-card custom-card ${actM === "custom" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('custom')">
-             <div class="score-label">Custom Score <span class="score-card-hint">${actM === "custom" ? "▾ 细则" : "▸"}</span></div>
+             <div class="score-label">Custom Score <span class="score-card-hint">${actM === "custom" ? t("cardDetailOpen") : "▸"}</span></div>
              <div class="score-val">${state.customScoreResult.score.toFixed(4)}</div>
              <div class="score-sub">${escapeXml(state.customScoreResult.engine)}</div>
            </div>`
@@ -494,29 +505,29 @@
       scoreCardsHtml = `
         <div class="scores-grid">
           <div class="score-card ${actM === "cosine" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('cosine')">
-            <div class="score-label">Cosine Similarity <span class="score-card-hint">${actM === "cosine" ? "▾ 细则" : "▸"}</span></div>
+            <div class="score-label">Cosine Similarity <span class="score-card-hint">${actM === "cosine" ? t("cardDetailOpen") : "▸"}</span></div>
             <div class="score-val">${analysis.fwdCos.toFixed(4)}</div>
-            <div class="score-sub">直接匹配 ${analysis.directCount} 峰</div>
+            <div class="score-sub">${t("cardSubDirect", { n: analysis.directCount })}</div>
           </div>
           <div class="score-card ${actM === "modcos" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('modcos')">
-            <div class="score-label">Modified Cosine <span class="score-card-hint">${actM === "modcos" ? "▾ 细则" : "▸"}</span></div>
+            <div class="score-label">Modified Cosine <span class="score-card-hint">${actM === "modcos" ? t("cardDetailOpen") : "▸"}</span></div>
             <div class="score-val">${analysis.modCos.toFixed(4)}</div>
-            <div class="score-sub">含前体偏移 ${analysis.modOnlyCount} 峰</div>
+            <div class="score-sub">${t("cardSubMod", { n: analysis.modOnlyCount })}</div>
           </div>
           <div class="score-card ${actM === "revcos" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('revcos')">
-            <div class="score-label">Reverse Cosine (A/B) <span class="score-card-hint">${actM === "revcos" ? "▾ 细则" : "▸"}</span></div>
+            <div class="score-label">Reverse Cosine (A/B) <span class="score-card-hint">${actM === "revcos" ? t("cardDetailOpen") : "▸"}</span></div>
             <div class="score-val">${analysis.revCosA.toFixed(3)} <span style="font-size:14px;color:var(--muted);">/ ${analysis.revCosB.toFixed(3)}</span></div>
-            <div class="score-sub">仅计匹配峰范数</div>
+            <div class="score-sub">${t("cardSubRev")}</div>
           </div>
           <div class="score-card ${actM === "entropy" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('entropy')">
-            <div class="score-label">Spectral Entropy <span class="score-card-hint">${actM === "entropy" ? "▾ 细则" : "▸"}</span></div>
+            <div class="score-label">Spectral Entropy <span class="score-card-hint">${actM === "entropy" ? t("cardDetailOpen") : "▸"}</span></div>
             <div class="score-val">${analysis.entropySim.toFixed(4)}</div>
-            <div class="score-sub">强度解释 ${analysis.covIntA.toFixed(1)}% / ${analysis.covIntB.toFixed(1)}%</div>
+            <div class="score-sub">${t("cardSubEntropy", { a: analysis.covIntA.toFixed(1), b: analysis.covIntB.toFixed(1) })}</div>
           </div>
           <div class="score-card ${actM === "precursor" ? "active-card" : ""}" onclick="MSSpecApp.selectMetric('precursor')">
-            <div class="score-label">ΔPrecursor (A−B) <span class="score-card-hint">${actM === "precursor" ? "▾ 细则" : "▸"}</span></div>
+            <div class="score-label">ΔPrecursor (A−B) <span class="score-card-hint">${actM === "precursor" ? t("cardDetailOpen") : "▸"}</span></div>
             <div class="score-val">${specA.pepmass && specB.pepmass ? `${analysis.precDiff >= 0 ? "+" : ""}${analysis.precDiff.toFixed(4)}` : "—"}</div>
-            <div class="score-sub">${dmzPpm !== null ? `${dmzPpm} ppm · Jaccard ${(analysis.jaccard * 100).toFixed(1)}%` : "缺少母离子"}</div>
+            <div class="score-sub">${dmzPpm !== null ? `${dmzPpm} ppm · Jaccard ${(analysis.jaccard * 100).toFixed(1)}%` : t("cardSubNoPrec")}</div>
           </div>
           ${customCard}
         </div>
@@ -529,21 +540,21 @@
       ${scoreCardsHtml}
       ${breakdownHtml}
       <div class="meta-compare-grid">
-        ${renderMetaCard(specA, state.activePeaksA, "谱图 A（上方 / 主谱）", "dot-a")}
-        ${renderMetaCard(specB, state.activePeaksB, "谱图 B（下方 / 对照）", "dot-b")}
+        ${renderMetaCard(specA, state.activePeaksA, t("roleNameA"), "dot-a")}
+        ${renderMetaCard(specB, state.activePeaksB, t("roleNameB"), "dot-b")}
       </div>
     `;
 
     if (!analysis) {
-      pk.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">选择 A 与 B 两张谱图后，此处将展示逐峰匹配、得分贡献占比与一键隐去操作。</div>`;
+      pk.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">${t("peaksEmpty")}</div>`;
       return;
     }
 
     const rowsHtml = analysis.detailRows.map(r => {
       const badgeCls = r.type === "Direct" ? "mb-direct" : r.type === "Modified" ? "mb-mod" : r.type === "Only A" ? "mb-a" : "mb-b";
       const hideBtns = [];
-      if (r.uidA !== null) hideBtns.push(`<button class="btn btn-xs" onclick="MSSpecApp.hidePeak('${specA.id}', ${r.uidA})">隐A</button>`);
-      if (r.uidB !== null) hideBtns.push(`<button class="btn btn-xs" onclick="MSSpecApp.hidePeak('${specB.id}', ${r.uidB})">隐B</button>`);
+      if (r.uidA !== null) hideBtns.push(`<button class="btn btn-xs" onclick="MSSpecApp.hidePeak('${specA.id}', ${r.uidA})">${t("btnHideA")}</button>`);
+      if (r.uidB !== null) hideBtns.push(`<button class="btn btn-xs" onclick="MSSpecApp.hidePeak('${specB.id}', ${r.uidB})">${t("btnHideB")}</button>`);
       return `
         <tr>
           <td><span class="match-badge ${badgeCls}">${r.type}</span></td>
@@ -562,13 +573,13 @@
         <table class="peak-table">
           <thead>
             <tr>
-              <th>类型</th>
+              <th>${t("thType")}</th>
               <th>A m/z</th>
-              <th>A 强度</th>
+              <th>${t("thIntA")}</th>
               <th>B m/z</th>
-              <th>B 强度</th>
-              <th>贡献%</th>
-              <th>操作</th>
+              <th>${t("thIntB")}</th>
+              <th>${t("thContrib")}</th>
+              <th>${t("thAction")}</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -582,7 +593,7 @@
     const container = document.getElementById("analysis-body-formulas");
     if (!container) return;
     if (!specA && !specB) {
-      container.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">选择谱图后此处将批量推算全部碎片峰的可能元素组成。</div>`;
+      container.innerHTML = `<div style="color:var(--muted); font-size:13.5px;">${t("formulasEmpty")}</div>`;
       return;
     }
 
@@ -599,7 +610,7 @@
         });
         const formulaCell = hits.length
           ? hits.map(h => `${formatFormulaHtml(h.formula)} <span style="color:var(--muted); font-size:11px;">(${h.errDa >= 0 ? "+" : ""}${(h.errDa * 1000).toFixed(1)}mDa, DBE ${h.dbe})</span>`).join("<br/>")
-          : `<span style="color:var(--muted);">±${state.formulaTolVal} ${state.formulaTolUnit} 无匹配</span>`;
+          : `<span style="color:var(--muted);">${t("formulaNoHit", { val: state.formulaTolVal, unit: state.formulaTolUnit })}</span>`;
         const sideTag = label === "A"
           ? `<span class="match-badge mb-a">A</span>`
           : `<span class="match-badge mb-b">B</span>`;
@@ -619,8 +630,8 @@
     const elapsedMs = (performance.now() - t0).toFixed(1);
 
     const modeHint = [
-      specA ? `A(${specA.formula ? `母体 ${specA.formula}` : "通用CHNOPS"})` : "",
-      specB ? `B(${specB.formula ? `母体 ${specB.formula}` : "通用CHNOPS"})` : ""
+      specA ? `A(${specA.formula ? t("formulaParent", { f: specA.formula }) : t("formulaGeneric")})` : "",
+      specB ? `B(${specB.formula ? t("formulaParent", { f: specB.formula }) : t("formulaGeneric")})` : ""
     ].filter(Boolean).join(" · ");
 
     const stepVal = state.formulaTolUnit === "mDa" ? "1" : "0.001";
@@ -628,9 +639,9 @@
 
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-        <span style="font-size:12px; color:var(--muted);">${escapeXml(modeHint)} · 按质量误差升序 · 耗时 ${elapsedMs} ms</span>
+        <span style="font-size:12px; color:var(--muted);">${escapeXml(modeHint)}${t("formulaHintSuffix", { ms: elapsedMs })}</span>
         <div style="display:flex; align-items:center; gap:5px;">
-          <span style="font-size:12px; font-weight:600;">容差</span>
+          <span style="font-size:12px; font-weight:600;">${t("formulaTolLabel")}</span>
           <input type="number" id="formula-tol-val" value="${state.formulaTolVal}" step="${stepVal}" min="${minVal}" style="width:68px;" />
           <select id="formula-tol-unit" style="padding:3px 5px;">
             <option value="mDa" ${state.formulaTolUnit === "mDa" ? "selected" : ""}>mDa</option>
@@ -642,10 +653,10 @@
         <table class="peak-table">
           <thead>
             <tr>
-              <th>谱</th>
+              <th>${t("thSpec")}</th>
               <th>m/z</th>
-              <th>强度</th>
-              <th>候选离子元素组成（误差 / DBE）</th>
+              <th>${t("thInt")}</th>
+              <th>${t("thFormulaCand")}</th>
             </tr>
           </thead>
           <tbody>
@@ -693,11 +704,11 @@
         if (!p || !spec) return;
 
         const tag = state.measureMode
-          ? (state.measureP1 && !state.measureP2 ? " · [点击设为终点 P2]" : " · [点击设为起点 P1]")
+          ? (state.measureP1 && !state.measureP2 ? t("ttTagP2") : t("ttTagP1"))
           : state.deleteMode
-            ? " · [点击隐去此峰 / 拖拽隐去区间]"
+            ? t("ttTagDel")
             : state.analysis
-              ? (mstate === "direct" ? " · [直接匹配]" : mstate === "mod" ? " · [修饰偏移匹配]" : " · [未匹配]")
+              ? (mstate === "direct" ? t("ttTagDirect") : mstate === "mod" ? t("ttTagMod") : t("ttTagNone"))
               : "";
 
         const hits = findFragmentFormulas(p.mz, {
@@ -707,12 +718,12 @@
           maxHits: 2
         });
         const fHtml = hits.length
-          ? hits.map(h => `<div>元素组成: <strong>${h.formula}</strong> (${h.errDa >= 0 ? "+" : ""}${(h.errDa * 1000).toFixed(1)} mDa, DBE ${h.dbe})</div>`).join("")
-          : `<div style="color:#94a3b8;">±${state.formulaTolDa} Da 内无候选分子式</div>`;
+          ? hits.map(h => `<div>${t("ttFormulaLabel")}: <strong>${h.formula}</strong> (${h.errDa >= 0 ? "+" : ""}${(h.errDa * 1000).toFixed(1)} mDa, DBE ${h.dbe})</div>`).join("")
+          : `<div style="color:#94a3b8;">${t("ttNoFormula", { tol: state.formulaTolDa })}</div>`;
 
         tooltipEl.innerHTML = `
-          <div><strong>谱图 ${side}</strong>${tag}</div>
-          <div>m/z: <strong>${formatMz(p.mz, spec.mzDecimals)}</strong> · 相对强度: <strong>${p.rel.toFixed(2)}%</strong></div>
+          <div><strong>${t("ttSpec", { side })}</strong>${tag}</div>
+          <div>m/z: <strong>${formatMz(p.mz, spec.mzDecimals)}</strong> · ${t("ttRelInt")}: <strong>${p.rel.toFixed(2)}%</strong></div>
           ${fHtml}
         `;
         tooltipEl.style.display = "block";
@@ -868,7 +879,7 @@
         }
         renderCatalog();
         renderAll();
-        showToast(`已在区间 m/z ${mz1.toFixed(2)} ~ ${mz2.toFixed(2)} 内隐去 ${hiddenCount} 根峰`);
+        showToast(t("toastHiddenRange", { z1: mz1.toFixed(2), z2: mz2.toFixed(2), n: hiddenCount }));
       } else if (mz2 - mz1 > 0.3) {
         state.zoomRange = [Number(mz1.toFixed(2)), Number(mz2.toFixed(2))];
         renderAll();
@@ -953,14 +964,14 @@
     const txtCnt = parsed.filter(x => x.format === "TXT").length;
     const sumEl = document.getElementById("parse-summary");
     if (parsed.length === 0) {
-      sumEl.textContent = "等待输入...";
+      sumEl.textContent = t("parseWaiting");
       sumEl.style.color = "var(--muted)";
     } else {
       const parts = [];
       if (mgfCnt) parts.push(`MGF ${mgfCnt}`);
       if (mspCnt) parts.push(`MSP ${mspCnt}`);
-      if (txtCnt) parts.push(`峰表 ${txtCnt}`);
-      sumEl.textContent = `已识别 ${parsed.length} 张谱图（${parts.join(" · ")}）`;
+      if (txtCnt) parts.push(t("parseTxtLabel", { n: txtCnt }));
+      sumEl.textContent = t("parseSummary", { n: parsed.length, parts: parts.join(" · ") });
       sumEl.style.color = "var(--accent-green)";
     }
 
@@ -977,7 +988,7 @@
       await runCustomScorerIfPossible(specA, specB, state.activePeaksA, state.activePeaksB, tol);
       renderAnalysisPanel(specA, specB, state.analysis);
     }
-    showToast("已完成全谱解析、母离子标记刷新与评分计算！");
+    showToast(t("toastAnalyzed"));
   }
 
   window.MSSpecApp = {
@@ -1014,7 +1025,7 @@
       state.hiddenPeaks = {};
       renderCatalog();
       renderAll();
-      showToast("已恢复全部被隐去的峰");
+      showToast(t("toastRestoredAll"));
     },
     selectMetric(metric) {
       state.activeMetric = state.activeMetric === metric ? null : metric;
@@ -1040,14 +1051,33 @@
     btnMeasureMode.classList.toggle("btn-measure-active", state.measureMode);
     svgEl.classList.toggle("delete-mode", state.deleteMode);
     svgEl.classList.toggle("measure-mode", state.measureMode);
-    btnDelMode.textContent = state.deleteMode ? "✂ 删峰模式：开启 (点按/框选区间)" : "✂ 删峰 (点按/框选区间)";
-    btnMeasureMode.textContent = state.measureMode ? "📏 测距模式：开启 (选两峰)" : "📏 峰间测距";
+    btnDelMode.textContent = state.deleteMode ? t("btnDeleteOn") : t("btnDelete");
+    btnMeasureMode.textContent = state.measureMode ? t("btnMeasureOn") : t("btnMeasure");
     if (state.measureMode) {
-      modeHint.textContent = "测距模式：依次点击谱图上任意两个峰（支持跨 A/B 测距），即可标出 Δm/z 与常见中性丢失";
+      modeHint.textContent = t("modeHintMeasure");
     } else if (state.deleteMode) {
-      modeHint.textContent = "删峰模式：点击单根峰隐去，或横向拖拽框选一个 m/z 区间批量隐去（上半区仅删A，下半区仅删B，跨基线全删）";
+      modeHint.textContent = t("modeHintDelete");
     } else {
-      modeHint.textContent = "拖拽框选放大 · 双击重置 · 悬停查看候选分子式";
+      modeHint.textContent = t("modeHintDefault");
+    }
+  }
+
+  function updateParseSummary() {
+    const parsed = state.catalog;
+    const mgfCnt = parsed.filter(x => x.format === "MGF").length;
+    const mspCnt = parsed.filter(x => x.format === "MSP").length;
+    const txtCnt = parsed.filter(x => x.format === "TXT").length;
+    const sumEl = document.getElementById("parse-summary");
+    if (parsed.length === 0) {
+      sumEl.textContent = t("parseWaiting");
+      sumEl.style.color = "var(--muted)";
+    } else {
+      const parts = [];
+      if (mgfCnt) parts.push(`MGF ${mgfCnt}`);
+      if (mspCnt) parts.push(`MSP ${mspCnt}`);
+      if (txtCnt) parts.push(t("parseTxtLabel", { n: txtCnt }));
+      sumEl.textContent = t("parseSummary", { n: parsed.length, parts: parts.join(" · ") });
+      sumEl.style.color = "var(--accent-green)";
     }
   }
 
@@ -1055,14 +1085,14 @@
     state.measureMode = !state.measureMode;
     if (state.measureMode) state.deleteMode = false;
     updateToolModesUI();
-    showToast(state.measureMode ? "已进入峰间测距模式：请依次点击两个峰" : "已退出测距模式");
+    showToast(state.measureMode ? t("toastMeasureOn") : t("toastMeasureOff"));
   });
 
   btnDelMode.addEventListener("click", () => {
     state.deleteMode = !state.deleteMode;
     if (state.deleteMode) state.measureMode = false;
     updateToolModesUI();
-    showToast(state.deleteMode ? "已进入删峰模式：支持点按单峰或框选 m/z 区间批量隐去" : "已退出删峰模式，恢复拖拽缩放");
+    showToast(state.deleteMode ? t("toastDeleteOn") : t("toastDeleteOff"));
   });
 
   document.getElementById("btn-copy-png").addEventListener("click", async () => {
@@ -1070,16 +1100,16 @@
       const { blob } = await svgToPngBlob();
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        showToast("已将高清 PNG 谱图复制到剪贴板！");
+        showToast(t("toastCopyPngOk"));
       } else throw new Error("ClipboardItem unavailable");
     } catch {
       try {
         const { dataUrl } = await svgToPngBlob(2);
         document.getElementById("png-fallback-img").src = dataUrl;
         document.getElementById("png-fallback-box").style.display = "block";
-        showToast("已在下方生成 PNG 图像供右键复制！");
+        showToast(t("toastCopyPngFallback"));
       } catch {
-        showToast("生成 PNG 失败，请改用下载");
+        showToast(t("toastCopyPngFail"));
       }
     }
   });
@@ -1087,9 +1117,9 @@
   document.getElementById("btn-copy-svg").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(getCleanSvgString());
-      showToast("已复制 SVG 矢量代码到剪贴板！");
+      showToast(t("toastCopySvgOk"));
     } catch {
-      showToast("复制 SVG 失败，请使用下载 SVG");
+      showToast(t("toastCopySvgFail"));
     }
   });
 
@@ -1099,7 +1129,7 @@
     a.href = dataUrl;
     a.download = "ms_spectrum.png";
     a.click();
-    showToast(`已下载 ${DEFAULT_SETTINGS.pngExportScale}x 高清 PNG`);
+    showToast(t("toastDlPng", { scale: DEFAULT_SETTINGS.pngExportScale }));
   });
 
   document.getElementById("btn-dl-svg").addEventListener("click", () => {
@@ -1110,7 +1140,7 @@
     a.download = "ms_spectrum.svg";
     a.click();
     URL.revokeObjectURL(url);
-    showToast("已下载 SVG 矢量图");
+    showToast(t("toastDlSvg"));
   });
 
   document.getElementById("input-raw").addEventListener("input", () => onInputParsed(false));
@@ -1198,14 +1228,14 @@
     const specA = getSelectedA();
     const specB = getSelectedB();
     if (!specA || !specB) {
-      showToast("请先在目录选择 A 与 B 两张谱图再运行自定义打分");
+      showToast(t("toastSelectABFirst"));
       return;
     }
     const tol = parseFloat(document.getElementById("opt-tol").value) || DEFAULT_SETTINGS.toleranceDa;
     await runCustomScorerIfPossible(specA, specB, state.activePeaksA, state.activePeaksB, tol);
     renderAnalysisPanel(specA, specB, state.analysis);
     if (state.customScoreResult && state.customScoreResult.ok) {
-      showToast(`自定义打分: ${state.customScoreResult.score.toFixed(4)}`);
+      showToast(t("toastCustomScore", { score: state.customScoreResult.score.toFixed(4) }));
     }
   });
 
@@ -1257,7 +1287,11 @@
     txt.value = `${nm}nm`;
     txt.classList.remove("invalid");
     syncCustomColor(role, hex);
-    showToast(`已将 ${nm}nm (${hex}) 应用到 ${role === "a" ? "谱图 A" : role === "b" ? "谱图 B" : "修饰匹配色"}`);
+    showToast(t("toastColorApplied", {
+      nm,
+      hex,
+      target: role === "a" ? t("targetA") : role === "b" ? t("targetB") : t("targetMod")
+    }));
   });
 
   // 文件拖拽
@@ -1267,7 +1301,7 @@
     if (texts.length) {
       document.getElementById("input-raw").value = texts.join("\n\n");
       onInputParsed(false);
-      showToast(`已导入 ${fileList.length} 个文件，识别到 ${state.catalog.length} 张谱图`);
+      showToast(t("toastFilesLoaded", { files: fileList.length, specs: state.catalog.length }));
     }
   }
 
@@ -1285,8 +1319,33 @@
     if (e.dataTransfer.files && e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
   });
 
+  // 语言切换 (中文 / English)
+  function applyLanguageUI() {
+    applyStaticI18n();
+    updateToolModesUI();
+    updateParseSummary();
+    if (state.customScoreResult) {
+      const outEl = document.getElementById("custom-score-out");
+      if (outEl) {
+        outEl.textContent = state.customScoreResult.ok
+          ? t("customRunOk", { engine: state.customScoreResult.engine, score: state.customScoreResult.score.toFixed(6) })
+          : t("customRunErr", { error: state.customScoreResult.error });
+      }
+    }
+    renderCatalog();
+    renderAll();
+  }
+
+  document.getElementById("btn-lang-toggle").addEventListener("click", () => {
+    const next = getLang() === "zh" ? "en" : "zh";
+    setLang(next);
+    applyLanguageUI();
+    showToast(t("toastLangSwitched"));
+  });
+
   // 初始化
   initDockingLayout();
+  applyStaticI18n();
   document.getElementById("opt-tol").value = DEFAULT_SETTINGS.toleranceDa;
   document.getElementById("opt-topn").value = DEFAULT_SETTINGS.topNLabels;
   document.getElementById("opt-theme").value = DEFAULT_SETTINGS.defaultTheme;
@@ -1296,4 +1355,5 @@
 
   document.getElementById("input-raw").value = DEMO_BATCH_TEXT;
   onInputParsed(false);
+  updateToolModesUI();
 })();

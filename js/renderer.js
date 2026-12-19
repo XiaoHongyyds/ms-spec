@@ -119,10 +119,13 @@ window.MSSpec.renderSvgPlot = function (svgEl, specA, specB, pa, pb, options, st
     svgEl.setAttribute("viewBox", `0 0 ${W} 300`);
     svgEl.setAttribute("width", String(W));
     svgEl.setAttribute("height", "300");
+    const emptyHint = window.MSSpec.t
+      ? window.MSSpec.t("emptyCanvasHint")
+      : "请在左侧输入质谱并在目录选择 1 张（单谱）或 2 张（上下对照），或点击“▶  分析 / 刷新”";
     svgEl.innerHTML = `
       <rect x="0" y="0" width="${W}" height="300" fill="#ffffff"/>
       <text x="${W / 2}" y="150" text-anchor="middle" fill="#94a3b8" font-size="16">
-        请在左侧输入质谱并在目录选择 1 张（单谱）或 2 张（上下对照），或点击“▶ 分析 / 刷新”
+        ${escapeXml(emptyHint)}
       </text>`;
     return { isMirror: false, analysis: null, yMaxA: 100, yMaxB: 100 };
   }

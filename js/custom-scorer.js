@@ -135,7 +135,9 @@ window.MSSpec.evaluateCustomScore = async function (lang, code, pa, pb, precA, p
       })
     });
     const data = await resp.json();
-    if (!resp.ok || data.error) throw new Error(data.error || "本地 runner.py 执行失败");
+    if (!resp.ok || data.error) {
+      throw new Error(data.error || (window.MSSpec.t ? window.MSSpec.t("errRunnerFail") : "本地 runner.py 执行失败"));
+    }
     return { score: Number(data.score), engine: `Native ${lang.toUpperCase()} (runner.py)` };
   }
 
@@ -149,7 +151,7 @@ window.MSSpec.evaluateCustomScore = async function (lang, code, pa, pb, precA, p
   );
   const val = fn(peaksA, peaksB, precA ?? -1, precB ?? -1, tol);
   if (!Number.isFinite(Number(val))) {
-    throw new Error("函数返回值不是有效数值，请检查 return 语句");
+    throw new Error(window.MSSpec.t ? window.MSSpec.t("errNotNumber") : "函数返回值不是有效数值，请检查 return 语句");
   }
   return { score: Number(val), engine: `Browser ${lang.toUpperCase()} Sandbox` };
 };
